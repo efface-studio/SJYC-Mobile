@@ -1,3 +1,4 @@
+import { useFieldFocus } from '~/ds/field-scroll';
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, StyleSheet, TextInput, View } from 'react-native';
 import { Txt, useTheme } from '~/ds';
@@ -34,6 +35,7 @@ export function CodeInput({
   reduce: boolean;
   disabled: boolean;
 }) {
+  const onFieldFocus = useFieldFocus();
   const t = useTheme(),
     [width, setWidth] = useState(0),
     [focus, setFocus] = useState(false);
@@ -164,7 +166,7 @@ export function CodeInput({
         textContentType={length === 6 ? 'oneTimeCode' : 'none'}
         autoComplete={length === 6 ? 'one-time-code' : 'off'}
         caretHidden
-        onFocus={() => setFocus(true)}
+        onFocus={() => { setFocus(true); onFieldFocus(); }}
         onBlur={() => setFocus(false)}
         style={[
           StyleSheet.absoluteFill,

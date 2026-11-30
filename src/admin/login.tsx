@@ -1,3 +1,4 @@
+import { FieldScrollView } from '~/ds/field-scroll';
 import { confirmSession } from '~/shared/confirm-session';
 import { LoginOptions, useLoginPreferences } from '~/shared/login-preferences';
 import { AdminSocialButtons } from '~/admin-kit/social-login';
@@ -5,7 +6,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { AuthReveal, LoginSubmit, useLoginMotion } from '~/shared/login-motion';
 import { Wordmark } from '~/shared/wordmark';
 import { useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View, type TextInput } from 'react-native';
+import { StyleSheet, View, type TextInput } from 'react-native';
 import { api, errorMessage } from '@/api';
 import { DEMO_ACCOUNTS, DEMO_PASSWORD } from '@/api/mock/seed';
 import { DEMO_DATA } from '@/config/env';
@@ -70,10 +71,9 @@ export default function Login() {
   };
 
   return (
-    <ScrollView
+    <FieldScrollView
       style={{ backgroundColor: t.bg }}
       contentContainerStyle={styles.container}
-      keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
     >
       <View style={styles.inner}>
@@ -145,7 +145,7 @@ export default function Login() {
           </View>
         )}
       </View>
-    </ScrollView>
+    </FieldScrollView>
   );
 }
 
