@@ -1,9 +1,9 @@
 import { LoadingState, type LoadingLayout } from './loading';
-export { LoadingState } from './loading';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { HeaderHeightContext } from 'expo-router/react-navigation';
 import { useTabScroll } from './use-tab-scroll';
+import { FieldScrollView } from './field-scroll';
 import { ScrollBackdrop } from './scroll-backdrop';
 import { type ReactNode, createContext, useContext, useEffect, useState } from 'react';
 import {
@@ -27,6 +27,8 @@ import type { Tone } from '@/domain/labels';
 import { Icon } from '~/shared/icon';
 import { Txt, type TextVariant } from './text';
 import { GUTTER, radius, space, useTheme } from './tokens';
+
+export { LoadingState } from './loading';
 
 /* ---------- 레이아웃 ---------- */
 
@@ -57,13 +59,12 @@ export function Screen({
   const topInset = Platform.OS === 'android' ? headerHeight : 0;
   const tabScroll = useTabScroll(headerHeight);
   const scroll = (
-    <ScrollView ref={tabScroll} scrollToOverflowEnabled={Platform.OS === 'ios'}
+    <FieldScrollView scrollRef={tabScroll} headerHeight={headerHeight} footerHeight={footerHeight} scrollToOverflowEnabled={Platform.OS === 'ios'}
       // iOS 큰 제목은 화면의 첫 하위 뷰가 ScrollView 여야 스크롤에 맞춰 접힌다 — 감싸는 View 를 두지 않는다
       style={{ flex: 1, backgroundColor: bg }}
       contentInsetAdjustmentBehavior="automatic"
       // iOS: 키보드가 올라오면 스크롤 인셋을 자동 조정해 입력칸·버튼이 가려지지 않게 한다
       automaticallyAdjustKeyboardInsets={keyboardInsets}
-      keyboardShouldPersistTaps="handled"
       keyboardDismissMode="interactive"
       contentContainerStyle={{ paddingBottom: 48 + (footer ? footerHeight : 0), paddingTop: topInset }}
       scrollIndicatorInsets={footer ? {bottom: footerHeight} : undefined}
@@ -87,7 +88,7 @@ export function Screen({
       }
     >
       {children}
-    </ScrollView>
+    </FieldScrollView>
   );
   const content = topInset > 0 ? <ScrollBackdrop height={topInset}>{scroll}</ScrollBackdrop> : scroll;
   if (!footer) return content;
