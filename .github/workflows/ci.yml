@@ -6,15 +6,21 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  check:
+  javascript:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@v4
         with:
@@ -27,8 +33,11 @@ jobs:
       - name: Type check
         run: npm run typecheck
 
-      - name: Test startup updates
-        run: node --test tests/ota-startup.test.mjs
+      - name: Lint
+        run: npm run lint
+
+      - name: All mobile regression tests
+        run: npm test
 
       - name: Expo doctor
         run: npm run doctor
@@ -38,3 +47,65 @@ jobs:
 
       - name: Bundle admin app (iOS · Android)
         run: npm run export:admin
+
+  native:
+    name: Native ${{ matrix.platform }} (${{ matrix.flavor }})
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [ios, android]
+        flavor: [user, admin]
+    runs-on: ${{ matrix.platform == 'ios' && 'macos-26' || 'ubuntu-latest' }}
+    timeout-minutes: 50
+    env:
+      APP_FLAVOR: ${{ matrix.flavor }}
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_PUBLIC_API_MODE: mock
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Generate native project
+        run: npx --no-install expo prebuild --platform "${{ matrix.platform }}" --no-install
+      - name: Build and launch iOS simulator app
+        if: matrix.platform == 'ios'
+        run: bash .github/scripts/ios-smoke.sh
+      - uses: actions/setup-java@v4
+        if: matrix.platform == 'android'
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+          cache-dependency-path: package-lock.json
+      - name: Assemble Android release APK for the emulator
+        if: matrix.platform == 'android'
+        working-directory: android
+        run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --max-workers=2 --console=plain
+      - name: Enable emulator acceleration
+        if: matrix.platform == 'android'
+        run: sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+      - name: Install and launch Android app
+        if: matrix.platform == 'android'
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: default
+          script: bash .github/scripts/android-smoke.sh
+
+  check:
+    if: always()
+    needs: [javascript, native]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require JavaScript checks and all four native builds
+        env:
+          JS_RESULT: ${{ needs.javascript.result }}
+          NATIVE_RESULT: ${{ needs.native.result }}
+        run: test "$JS_RESULT" = success && test "$NATIVE_RESULT" = success
