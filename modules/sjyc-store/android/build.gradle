@@ -4,5 +4,10 @@ plugins {
 }
 group = 'studio.efface.sjyc.store'
 version = '1.0.0'
-android { namespace 'studio.efface.sjyc.store' }
+android {
+  namespace 'studio.efface.sjyc.store'
+  defaultConfig {
+    versionName project.version.toString()
+  }
+}
 dependencies { implementation 'com.google.android.play:app-update:2.1.0' }
