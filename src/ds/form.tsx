@@ -1,6 +1,6 @@
 import { editMobilePhone, formatMobilePhone } from '@/lib/phone';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import { useState, type ReactNode, type Ref } from 'react';
+import { useCallback, useRef, useState, type ReactNode, type Ref } from 'react';
 import {
   Platform,
   Pressable,
@@ -12,6 +12,7 @@ import {
   type TextInputProps,
 } from 'react-native';
 import { pickOption } from './sheet';
+import { useFieldFocus } from './field-scroll';
 import { Tap } from './components';
 import { FONT, Txt } from './text';
 import { radius, space, useTheme } from './tokens';
@@ -23,19 +24,27 @@ function FieldShell({
   hint,
   children,
   counter,
+  onLabelPress,
 }: {
   label?: string;
   error?: string;
   hint?: string;
   children: React.ReactNode;
   counter?: string;
+  onLabelPress?: () => void;
 }) {
   const t = useTheme();
   return (
     <View style={{ gap: 6 }}>
       {label && (
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
-          <Txt variant="captionStrong" color="textSecondary">{label}</Txt>
+          {onLabelPress ? (
+            <Pressable onPress={onLabelPress} accessible={false}>
+              <Txt variant="captionStrong" color="textSecondary">{label}</Txt>
+            </Pressable>
+          ) : (
+            <Txt variant="captionStrong" color="textSecondary">{label}</Txt>
+          )}
           {counter && <Txt variant="caption" color="textSecondary">{counter}</Txt>}
         </View>
       )}
@@ -97,13 +106,20 @@ export function TextField({
   ref?: Ref<TextInput>;
 }) {
   const t = useTheme();
+  const onFieldFocus = useFieldFocus();
+  const inputRef = useRef<TextInput>(null);
+  const attachInput = useCallback((node: TextInput | null) => {
+    inputRef.current = node;
+    if (typeof ref === 'function') return ref(node);
+    if (ref) ref.current = node;
+  }, [ref]);
   const [focused, setFocused] = useState(false);
   const [passwordVisible, setPasswordVisible] = useState(false);
   const phone = keyboardType === 'phone-pad' || autoComplete === 'tel';
   const displayed = phone ? formatMobilePhone(value) : value;
   const input = (
     <TextInput
-      ref={ref}
+      ref={attachInput}
       value={displayed}
       onChangeText={phone ? (next) => onChangeText(editMobilePhone(displayed, next)) : onChangeText}
       placeholder={placeholder}
@@ -120,7 +136,7 @@ export function TextField({
       onSubmitEditing={onSubmitEditing ? () => onSubmitEditing() : undefined}
       submitBehavior={multiline ? 'newline' : undefined}
       accessibilityLabel={label ?? placeholder}
-      onFocus={() => setFocused(true)}
+      onFocus={() => { setFocused(true); onFieldFocus(); }}
       onBlur={() => setFocused(false)}
       textAlignVertical={multiline ? 'top' : 'center'}
       style={[
@@ -151,7 +167,7 @@ export function TextField({
     </View>
   ) : input;
   return (
-    <FieldShell label={label} error={error} hint={hint} counter={showCount && maxLength ? `${value.length} / ${maxLength}자` : undefined}>
+    <FieldShell label={label} onLabelPress={() => inputRef.current?.focus()} error={error} hint={hint} counter={showCount && maxLength ? `${value.length} / ${maxLength}자` : undefined}>
       {trailing ? (
         <View
           style={{
