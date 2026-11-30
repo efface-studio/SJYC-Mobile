@@ -14,9 +14,11 @@
     "export:user": "expo export --platform ios --platform android --output-dir dist/user",
     "export:admin": "cross-env APP_FLAVOR=admin expo export --platform ios --platform android --output-dir dist/admin",
     "ota:publish": "node scripts/ota-release.mjs",
-    "doctor": "npx --yes expo-doctor",
+    "doctor": "expo-doctor",
     "sync:core": "node scripts/sync-core.mjs",
-    "postinstall": "patch-package --error-on-fail"
+    "postinstall": "patch-package --error-on-fail",
+    "lint": "eslint .",
+    "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
     "@expo/ui": "~57.0.26",
@@ -57,6 +59,9 @@
   "devDependencies": {
     "@types/react": "~19.2.2",
     "cross-env": "^10.0.0",
+    "eslint": "9.39.5",
+    "eslint-config-expo": "57.0.2",
+    "expo-doctor": "1.21.9",
     "typescript": "~6.0.3"
   },
   "overrides": {

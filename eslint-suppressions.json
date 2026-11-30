@@ -1,0 +1,60 @@
+{
+  "src/admin-kit/app-updates/distribution.tsx": {
+    "react-hooks/purity": {
+      "count": 1
+    }
+  },
+  "src/admin-kit/app-updates/segmented.tsx": {
+    "react-hooks/refs": {
+      "count": 7
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/shared/brand-splash.tsx": {
+    "react-hooks/refs": {
+      "count": 13
+    }
+  },
+  "src/shared/code-input.tsx": {
+    "react-hooks/refs": {
+      "count": 7
+    }
+  },
+  "src/shared/device-api.ts": {
+    "import/export": {
+      "count": 2
+    }
+  },
+  "src/shared/live-search.ts": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/shared/login-motion.tsx": {
+    "react-hooks/refs": {
+      "count": 13
+    }
+  },
+  "src/shared/providers.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/shared/signup-password-rules.tsx": {
+    "react-hooks/refs": {
+      "count": 3
+    }
+  },
+  "src/shared/use-device-session.ts": {
+    "react-hooks/purity": {
+      "count": 1
+    }
+  },
+  "src/user/spaces/[id].tsx": {
+    "react-hooks/use-memo": {
+      "count": 1
+    }
+  }
+}
