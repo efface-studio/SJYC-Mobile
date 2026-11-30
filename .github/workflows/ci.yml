@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -85,7 +85,10 @@ jobs:
       - name: Assemble Android release APK for the emulator
         if: matrix.platform == 'android'
         working-directory: android
-        run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --max-workers=2 --console=plain
+        run: >-
+          ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64
+          "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=2g -Dfile.encoding=UTF-8"
+          --max-workers=2 --build-cache --console=plain
       - name: Enable emulator acceleration
         if: matrix.platform == 'android'
         run: sudo setfacl -m "u:$(id -un):rw" /dev/kvm
