@@ -1,9 +1,4 @@
 {
-  "src/admin-kit/app-updates/distribution.tsx": {
-    "react-hooks/purity": {
-      "count": 1
-    }
-  },
   "src/admin-kit/app-updates/segmented.tsx": {
     "react-hooks/refs": {
       "count": 7

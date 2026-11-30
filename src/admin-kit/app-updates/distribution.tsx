@@ -11,9 +11,11 @@ import {
   type WaveAction,
 } from '@/domain/app-update';
 import { formatDateTime } from '@/lib/format';
-import { Button, DateField, FormSection, QueryBoundary, SelectField, SwitchRow, TextField, Txt } from '~/ds';
+import { Button, FormSection, QueryBoundary, SelectField, SwitchRow, TextField, Txt } from '~/ds';
 import { confirm, notify } from '~/shared/dialogs';
 import { AdminRow, RowSection } from './row';
+import { ScheduleFields } from './schedule-fields';
+import { nextSchedule, seoulDateTime } from './schedule-time';
 
 const splashFields = [
   ['percent', '퍼센트'],
@@ -86,8 +88,7 @@ export function WaveManager({
     [permission, setPermission] = useState<(typeof PERMISSIONS)[number]>('admin.access');
   const [percent, setPercent] = useState('100'),
     [scheduled, schedule] = useState(false),
-    [date, setDate] = useState(new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10)),
-    [time, setTime] = useState('18:00');
+    [slot, setSlot] = useState(() => nextSchedule());
   const save = useMutation({
     mutationFn: (input: WaveAction) => api.admin.changeWave(r.id, input),
     onSettled: refresh,
@@ -98,7 +99,7 @@ export function WaveManager({
     remaining = !waves.some((w) => w.everyone && w.state !== 'cancelled');
   async function publish() {
     try {
-      const at = scheduled ? scheduledTime(date + ' ' + time) : undefined;
+      const at = scheduled ? scheduledTime(seoulDateTime(slot)) : undefined;
       const scope: Audience =
         kind === 'users'
           ? {
@@ -118,7 +119,7 @@ export function WaveManager({
       if (
         await confirm({
           title: scheduled ? '배포를 예약할까요?' : '지금 배포할까요?',
-          message: '선택한 미배정 대상 중 ' + percent + '%에 적용합니다.',
+          message: (at ? formatDateTime(at) + ' (한국시간) · ' : '') + '선택한 미배정 대상 중 ' + percent + '%에 적용합니다.',
           confirmLabel: scheduled ? '예약' : '배포',
         })
       )
@@ -209,19 +210,10 @@ export function WaveManager({
             onChange={setPercent}
             options={['10', '25', '50', '75', '100'].map((value) => ({ value, label: value + '%' }))}
           />
-          <SwitchRow label="예약 배포" value={scheduled} onValueChange={schedule} />
-          {scheduled && (
-            <>
-              <DateField label="예약 날짜 (한국시간)" value={date} onChange={setDate} />
-              <TextField
-                label="예약 시각 (한국시간)"
-                value={time}
-                onChangeText={setTime}
-                placeholder="18:00"
-                maxLength={5}
-              />
-            </>
-          )}
+          <ScheduleFields enabled={scheduled} value={slot} change={setSlot} toggle={(next) => {
+            if (next && slot.getTime() <= Date.now()) setSlot(nextSchedule());
+            schedule(next);
+          }} />
           <Button label={scheduled ? '배포 예약' : '지금 배포'} onPress={publish} disabled={save.isPending} />
         </>
       )}
