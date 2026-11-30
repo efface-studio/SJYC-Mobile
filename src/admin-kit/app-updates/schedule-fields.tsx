@@ -1,8 +1,8 @@
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { formatShortDate } from '@/lib/format';
-import { Button, radius, SwitchRow, Tap, Txt, useTheme } from '~/ds';
+import { Button, radius, Tap, Txt, useTheme } from '~/ds';
 import { seoulDateTime, withSchedulePart } from './schedule-time';
 
 type Part = 'date' | 'time';
@@ -32,7 +32,15 @@ export function ScheduleFields({ enabled, toggle, value, change }: {
 
   return (
     <View style={[styles.group, { backgroundColor: theme.bgSubtle }]}>
-      <SwitchRow label="예약 배포" value={enabled} onValueChange={(next) => { setPicker(null); toggle(next); }} />
+      <Pressable accessibilityRole="switch" accessibilityLabel="예약 배포" accessibilityState={{ checked: enabled }}
+        onPress={() => { setPicker(null); toggle(!enabled); }} style={styles.switchRow}>
+        <Txt variant="label" style={styles.switchLabel}>예약 배포</Txt>
+        <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Switch value={enabled} accessible={false}
+            trackColor={{ true: theme.tone.brand.fill, false: theme.lineStrong }}
+            thumbColor={Platform.OS === 'android' ? theme.bg : undefined} />
+        </View>
+      </Pressable>
       {enabled && (
         <>
           {(['date', 'time'] as const).map((part) => {
@@ -71,6 +79,8 @@ export function ScheduleFields({ enabled, toggle, value, change }: {
 
 const styles = StyleSheet.create({
   group: { paddingHorizontal: 16, paddingVertical: 4, borderRadius: radius.md },
+  switchRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  switchLabel: { flexShrink: 1 },
   row: { minHeight: 48, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   value: { flexShrink: 1, textAlign: 'right', fontVariant: ['tabular-nums'] },
