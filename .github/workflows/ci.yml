@@ -112,3 +112,29 @@ jobs:
           JS_RESULT: ${{ needs.javascript.result }}
           NATIVE_RESULT: ${{ needs.native.result }}
         run: test "$JS_RESULT" = success && test "$NATIVE_RESULT" = success
+
+  production-artifact:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: check
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Package the store-compatible iOS user update
+        env:
+          OTA_PUBLIC_CERTIFICATE: ${{ vars.SJYC_OTA_PUBLIC_CERTIFICATE }}
+        run: bash .github/scripts/package-ios-ota.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: production-${{ github.sha }}
+          path: ${{ runner.temp }}/production.tgz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
