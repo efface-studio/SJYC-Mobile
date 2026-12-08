@@ -56,7 +56,7 @@ jobs:
         platform: [ios, android]
         flavor: [user, admin]
     runs-on: ${{ matrix.platform == 'ios' && 'macos-26' || 'ubuntu-latest' }}
-    timeout-minutes: 50
+    timeout-minutes: ${{ matrix.platform == 'ios' && 75 || 50 }}
     env:
       APP_FLAVOR: ${{ matrix.flavor }}
       EXPO_NO_TELEMETRY: '1'
