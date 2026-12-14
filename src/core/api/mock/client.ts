@@ -478,6 +478,10 @@ export const mockClient: ApiClient = {
         u.status = 'withdrawn';
         writeSession(null);
       }),
+    programWaits: async () => [],
+    cancelWait: async () => {
+      throw new Error('대기 신청이 없습니다.');
+    },
     applications: () =>
       respond((db) => {
         const u = requireUser(db);

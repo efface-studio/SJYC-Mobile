@@ -60,6 +60,10 @@ function LinkRow({
 function InfoSections() {
   return (
     <>
+      <SectionHeader title="센터 이용" />
+      <Rows>
+        <LinkRow title="물품 대여" ios="shippingbox" android="inventory" onPress={() => openScreen('/rentals')} />
+      </Rows>
       <SectionHeader title="고객 지원" />
       <Rows>
         <LinkRow
@@ -174,7 +178,8 @@ function Segments({
 
 function ReservationRow({ r, onCancel }: { r: SpaceReservation; onCancel: () => void }) {
   const t = useTheme();
-  const s = RESERVATION_STATUS[r.status];
+  const base = RESERVATION_STATUS[r.status];
+  const s = { ...base, text: r.checkedOutAt ? '퇴실 완료' : r.checkedInAt ? '이용 중' : base.text };
   return (
     <View style={styles.resRow}>
       <View style={{ flex: 1, gap: 2 }}>
@@ -213,6 +218,19 @@ export default function MyScreen() {
     queryKey: ['my-applications'],
     queryFn: () => api.me.applications(),
     enabled: signedIn,
+  });
+  const waits = useQuery({
+    queryKey: ['my-program-waits', session?.user.id],
+    queryFn: api.me.programWaits,
+    enabled: signedIn,
+  });
+  const cancelWait = useMutation({
+    mutationFn: api.me.cancelWait,
+    onError: (e) => notify('대기 취소', errorMessage(e)),
+    onSettled: () => {
+      void waits.refetch();
+      void applications.refetch();
+    },
   });
   const reservations = useQuery({
     queryKey: ['my-reservations'],
@@ -255,7 +273,7 @@ export default function MyScreen() {
   return (
     <Screen
       onRefresh={() =>
-        Promise.all([applications.refetch(), reservations.refetch(), clubs.refetch(), clubApps.refetch()])
+        Promise.all([waits.refetch(), applications.refetch(), reservations.refetch(), clubs.refetch(), clubApps.refetch()])
       }
     >
       <ProfileHeader user={session.user} />
@@ -263,7 +281,7 @@ export default function MyScreen() {
         value={segment}
         onChange={setSegment}
         counts={{
-          applications: applications.data?.length,
+          applications: applications.data && applications.data.length + (waits.data?.length ?? 0),
           reservations: reservations.data?.length,
           clubs: clubs.data ? clubs.data.length + pendingClubApps.length : undefined,
         }}
@@ -277,9 +295,29 @@ export default function MyScreen() {
             action="프로그램 찾기"
             onAction={() => router.navigate('/programs')}
           />
+          {waits.isError && (
+            <Button variant="secondary" label="대기 내역 다시 불러오기" onPress={() => void waits.refetch()} />
+          )}
+          {waits.data?.map((wait) => (
+            <ListRow
+              key={wait.id}
+              title={wait.title}
+              subtitle="대기 접수 · 대기 취소"
+              onPress={async () => {
+                const ok = await confirm({
+                  title: '대기 신청을 취소할까요?',
+                  message: wait.title,
+                  confirmLabel: '대기 취소',
+                  cancelLabel: '유지',
+                  destructive: true,
+                });
+                if (ok) cancelWait.mutate(wait.id);
+              }}
+            />
+          ))}
           <QueryBoundary
             query={applications}
-            isEmpty={(d) => d.length === 0}
+            isEmpty={(d) => d.length === 0 && !waits.data?.length}
             empty={{ title: '신청한 프로그램이 없습니다', description: '모집 중인 프로그램을 둘러보세요.' }}
           >
             {(data) => (

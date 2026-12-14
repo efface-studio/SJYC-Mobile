@@ -144,6 +144,8 @@ export interface ApiClient {
     setProfilePhoto(image: string | null): Promise<{ image: string | null }>;
     updateProfile(input: ProfileInput): Promise<User>;
     withdraw(): Promise<void>;
+    programWaits(): Promise<{ id: string; title: string }[]>;
+    cancelWait(id: string): Promise<{ id: string }>;
     applications(): Promise<ProgramApplication[]>;
     application(id: string): Promise<ProgramApplication>;
     editApplication(id: string, input: ApplicationEditInput): Promise<ProgramApplication>;
