@@ -138,6 +138,8 @@ export const httpClient: ApiClient = {
     setProfilePhoto: (image) => request('PUT', '/me/profile/photo', { body: { image } }),
     updateProfile: (input) => request('PATCH', '/me/profile', { body: input }),
     withdraw: () => request('DELETE', '/me'),
+    programWaits: () => request('GET', '/me/program-waits'),
+    cancelWait: (id) => request('POST', '/me/program-waits/' + enc(id) + '/cancel'),
     applications: () => request('GET', '/me/applications'),
     application: (id) => request('GET', `/me/applications/${enc(id)}`),
     editApplication: (id, input) => request('PATCH', `/me/applications/${enc(id)}`, { body: input }),
@@ -300,3 +302,5 @@ export const httpClient: ApiClient = {
     },
   },
 };
+
+export { request as httpRequest };
