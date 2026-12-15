@@ -303,7 +303,7 @@ export interface ApiClient {
       list(): Promise<Space[]>;
       update(id: string, input: SpaceFormInput): Promise<Space>;
       reservations(
-        query: AdminListQuery & { spaceId?: string; date?: string },
+        query: AdminListQuery & { id?: string; spaceId?: string; date?: string },
       ): Promise<Page<SpaceReservation>>;
       decideReservation(id: string, decision: Decision, reason: string | null): Promise<SpaceReservation>;
     };

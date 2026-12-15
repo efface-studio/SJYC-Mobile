@@ -11,6 +11,7 @@ import {
 const menus: SearchItem[] = [
   { title: '프로그램 찾기', href: '/programs' },
   { title: '공간 예약', href: '/spaces' },
+  { title: '물품 대여', href: '/rentals' },
   { title: '동아리 모집', href: '/clubs/recruitment' },
   { title: '공지사항', href: '/notices' },
   { title: '출석 체크', href: '/my/check-in' },

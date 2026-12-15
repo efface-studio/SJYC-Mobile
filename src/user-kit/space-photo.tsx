@@ -33,7 +33,15 @@ const photos = [
   { id: 's-media', floor: '2F', name: '미디어실', image: require('../../assets/center/spaces/media.webp') },
 ];
 
-export function SpacePhoto({ space, compact = false }: { space: Space; compact?: boolean }) {
+export function SpacePhoto({
+  space,
+  compact = false,
+  ratio = 1.9,
+}: {
+  space: Space;
+  compact?: boolean;
+  ratio?: number;
+}) {
   const photo = photos.find((p) => p.id === space.id || (p.name === space.name && p.floor === space.floor));
   if (!photo) return null;
   return (
@@ -41,7 +49,7 @@ export function SpacePhoto({ space, compact = false }: { space: Space; compact?:
       <Image
         source={photo.image}
         contentFit="cover"
-        style={{ width: '100%', aspectRatio: compact ? 1.15 : 1.9, borderRadius: compact ? 10 : 16 }}
+        style={{ width: '100%', aspectRatio: compact ? 1.15 : ratio, borderRadius: compact ? 10 : 16 }}
       />
       {photo.id === 's-media' && (
         <Txt variant="small" color="textTertiary">

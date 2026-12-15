@@ -1,22 +1,11 @@
 import { useFieldFocus } from '~/ds/field-scroll';
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, StyleSheet, TextInput, View } from 'react-native';
+import { Animated, Easing, StyleSheet, TextInput, View } from 'react-native';
 import { Txt, useTheme } from '~/ds';
 import { Image } from 'expo-image';
 
 type Phase = 'idle' | 'verifying' | 'success' | 'error';
-export function useReducedMotion() {
-  const [reduce, setReduce] = useState(true);
-  useEffect(() => {
-    let active = true;
-    void AccessibilityInfo.isReduceMotionEnabled().then((enabled) => {
-      if (active) setReduce(enabled);
-    });
-    const listener = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduce);
-    return () => { active = false; listener.remove(); };
-  }, []);
-  return reduce;
-}
+export { useReducedMotion } from '~/ds/use-reduced-motion';
 
 export function CodeInput({
   length = 6,

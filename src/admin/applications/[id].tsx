@@ -1,3 +1,4 @@
+import { TabletReview } from '~/admin-kit/tablet-review';
 import { ContentHistory } from '~/shared/application-content';
 import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
@@ -37,67 +38,69 @@ export default function ApplicationDetail() {
   });
 
   if (!allowed) return <NoPermission />;
-  return <QueryBoundary layout="detail" query={query}>{(a) => <ApplicationView a={a} />}</QueryBoundary>;
+  return <QueryBoundary layout="review" query={query}>{(a) => <ApplicationView a={a} />}</QueryBoundary>;
 }
 
 function ApplicationView({ a }: { a: ProgramApplication }) {
   const decision = useDecision('application');
   return (
     // 입력칸 없음 — 반려 사유 입력 알림의 키보드에 스크롤 인셋이 반응하지 않게 한다
-    <Screen
-      keyboardInsets={false}
-      footer={
-        a.status === 'submitted' ? (
-          <StickyFooter>
-            <ButtonPair
-              left={
-                <Button
-                  label="반려"
-                  variant="danger"
-                  disabled={decision.busy}
-                  onPress={() => void decision.reject([a.id])}
-                />
-              }
-              right={
-                <Button
-                  label="승인"
-                  loading={decision.busy}
-                  onPress={() => void decision.approve([a.id], `${a.applicantName} · ${a.programTitle}`)}
-                />
-              }
-            />
-          </StickyFooter>
-        ) : undefined
-      }
-    >
-      <DetailHeader
-        meta={`프로그램 신청 · ${a.receiptNo ?? '접수 번호 미발급'}`}
-        title={a.applicantName}
-        caption={a.programTitle}
-        status={APPLICATION_STATUS[a.status]}
-      />
-      <SectionHeader title="신청 정보" />
-      <Gutter>
-        <InfoRow label="프로그램" value={a.programTitle} />
-        <InfoRow label="접수 번호" value={a.receiptNo ?? '미발급'} />
-        <InfoRow label="신청자" value={a.applicantName} />
-        <InfoRow label="연락처" value={a.phone} />
-        <InfoRow label="신청 일시" value={formatDateTime(a.createdAt)} />
-      </Gutter>
-      {a.note || a.contentEdits?.length ? (
-        <>
-          <SectionHeader title="요청 사항" />
-          <Gutter>
-            <TextBlock>{a.note || '내용 없음'}</TextBlock>
-            <ContentHistory edits={a.contentEdits} />
-          </Gutter>
-        </>
-      ) : null}
-      <SectionHeader title="처리 이력" />
-      <Gutter>
-        <Timeline entries={a.history} />
-      </Gutter>
-    </Screen>
+    <TabletReview queue="applications" current={a} busy={decision.busy}>
+      <Screen
+        keyboardInsets={false}
+        footer={
+          a.status === 'submitted' ? (
+            <StickyFooter>
+              <ButtonPair
+                left={
+                  <Button
+                    label="반려"
+                    variant="danger"
+                    disabled={decision.busy}
+                    onPress={() => void decision.reject([a.id])}
+                  />
+                }
+                right={
+                  <Button
+                    label="승인"
+                    loading={decision.busy}
+                    onPress={() => void decision.approve([a.id], `${a.applicantName} · ${a.programTitle}`)}
+                  />
+                }
+              />
+            </StickyFooter>
+          ) : undefined
+        }
+      >
+        <DetailHeader
+          meta={`프로그램 신청 · ${a.receiptNo ?? '접수 번호 미발급'}`}
+          title={a.applicantName}
+          caption={a.programTitle}
+          status={APPLICATION_STATUS[a.status]}
+        />
+        <SectionHeader title="신청 정보" />
+        <Gutter>
+          <InfoRow label="프로그램" value={a.programTitle} />
+          <InfoRow label="접수 번호" value={a.receiptNo ?? '미발급'} />
+          <InfoRow label="신청자" value={a.applicantName} />
+          <InfoRow label="연락처" value={a.phone} />
+          <InfoRow label="신청 일시" value={formatDateTime(a.createdAt)} />
+        </Gutter>
+        {a.note || a.contentEdits?.length ? (
+          <>
+            <SectionHeader title="요청 사항" />
+            <Gutter>
+              <TextBlock>{a.note || '내용 없음'}</TextBlock>
+              <ContentHistory edits={a.contentEdits} />
+            </Gutter>
+          </>
+        ) : null}
+        <SectionHeader title="처리 이력" />
+        <Gutter>
+          <Timeline entries={a.history} />
+        </Gutter>
+      </Screen>
+    </TabletReview>
   );
 }
 

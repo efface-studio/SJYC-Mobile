@@ -22,10 +22,11 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { errorMessage } from '@/api/errors';
+import { errorMessage, isApiError } from '@/api/errors';
 import type { Tone } from '@/domain/labels';
 import { Icon } from '~/shared/icon';
 import { Txt, type TextVariant } from './text';
+import { useTabletLayout } from './tablet';
 import { GUTTER, radius, space, useTheme } from './tokens';
 
 export { LoadingState } from './loading';
@@ -168,6 +169,7 @@ export function StickyFooter({ children }: { children: ReactNode }) {
     const sub = AccessibilityInfo.addEventListener('reduceTransparencyChanged', setOpaque);
     return () => { active = false; sub.remove(); };
   }, []);
+  const { wide } = useTabletLayout();
   const keyboard = useKeyboardShown();
   const overTabBar = useContext(OverTabBarContext);
   const bottom = keyboard
@@ -180,7 +182,7 @@ export function StickyFooter({ children }: { children: ReactNode }) {
       <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
         style={[StyleSheet.absoluteFill, opaque ? {backgroundColor:t.bg} : {experimental_backgroundImage:
           'linear-gradient(180deg, '+t.bg+'00 0%, '+t.bg+'C2 25%, '+t.bg+'E6 65%, '+t.bg+'F2 100%)'}]} />
-      {children}
+      <View style={wide && { width: '100%', maxWidth: 668, alignSelf: 'center' }}>{children}</View>
     </View>
   );
 }
@@ -529,7 +531,11 @@ export function QueryBoundary<T>({
   children: (data: T) => ReactNode;
 }) {
   if (query.isPending) return <LoadingState layout={layout} />;
-  if (query.data === undefined) {
+  if (
+    query.data === undefined ||
+    isApiError(query.error, 'UNAUTHENTICATED') ||
+    isApiError(query.error, 'FORBIDDEN')
+  ) {
     return (
       <EmptyState
         title="정보를 불러오지 못했습니다"

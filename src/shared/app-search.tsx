@@ -1,9 +1,9 @@
 import { useQueries, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import type { Href } from 'expo-router';
+import { useIsFocused, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Keyboard, StyleSheet, TextInput, View } from 'react-native';
+import { Keyboard, StyleSheet, TextInput, View } from 'react-native';
 import type { Page } from '@/domain/types';
-import { Button, Divider, EmptyState, Gutter, ListRow, Screen, Tap, Txt, useTheme } from '~/ds';
+import { Button, Divider, EmptyState, Gutter, ListRow, LoadingState, Screen, Tap, Txt, useTheme } from '~/ds';
 import { Icon } from './icon';
 import { openScreen } from './navigation';
 
@@ -84,7 +84,7 @@ function Results({
   scope: readonly string[];
   hasMenus: boolean;
 }) {
-  const t = useTheme();
+  const focused = useIsFocused();
   const cache = useQueryClient();
   const [pages, setPages] = useState<Record<string, number>>({});
   const results = useQueries({
@@ -93,6 +93,7 @@ function Results({
       return {
         queryKey: [...scope, 'global-search', source.label, term, page],
         queryFn: () => source.find(term, page, cache),
+        enabled: focused,
         retry: false,
         staleTime: 15_000,
         gcTime: 0,
@@ -139,7 +140,7 @@ function Results({
           </View>
         );
       })}
-      {pending && <ActivityIndicator accessibilityLabel="검색 중" color={t.action} style={styles.group} />}
+      {pending && <LoadingState layout="list" />}
       {failed.length > 0 && (
         <EmptyState
           title="일부 검색 결과를 불러오지 못했어요"

@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { useIsFocused } from 'expo-router';
 import { api } from '@/api';
 import { canManageClub } from '@/domain/permissions';
 import type { AttendanceSession, AttendanceTargetSummary, User } from '@/domain/types';
@@ -7,6 +8,7 @@ import { Button, EmptyState, FormSection, QueryBoundary, SelectField } from '~/d
 import { CheckIn, CreateSession } from '~/shared/attendance-controls';
 
 function ClubSessions({ target, userId }: { target: AttendanceTargetSummary; userId: string }) {
+  const focused = useIsFocused();
   const client = useQueryClient();
   const [selected, setSelected] = useState('');
   const [creating, setCreating] = useState(false);
@@ -15,6 +17,7 @@ function ClubSessions({ target, userId }: { target: AttendanceTargetSummary; use
     queryKey: key,
     queryFn: () => api.attendance.sessions(target),
     staleTime: 0,
+    enabled: focused,
     refetchInterval: 20_000,
   });
   const update = (session: AttendanceSession) => {

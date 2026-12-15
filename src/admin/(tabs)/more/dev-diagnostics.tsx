@@ -250,7 +250,7 @@ function Cache() {
 
 function MockData() {
   const qc = useQueryClient();
-  const [scenario, setScenario] = useState<Scenario>(() => mockDev.readScenario());
+  const [scenario, setScenario] = useState<Scenario>(() => IS_MOCK ? mockDev.readScenario() : 'normal');
   const [json, setJson] = useState('');
   if (!IS_MOCK) {
     return <EmptyState title="실서버(http) 모드에서는 개발용 데이터 도구를 쓰지 않습니다" />;

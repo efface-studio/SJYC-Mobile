@@ -43,6 +43,13 @@ const GROUPS: { group: string; items: Menu[] }[] = [
         href: '/more/spaces',
         permission: 'space.manage',
       },
+      {
+        title: '물품 대여',
+        icon: { ios: 'shippingbox', android: 'inventory' },
+        subtitle: '물품 전달 · 반납 · 재고 관리',
+        href: '/more/rentals',
+        permission: 'space.manage',
+      },
     ],
   },
   {

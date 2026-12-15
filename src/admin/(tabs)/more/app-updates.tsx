@@ -2,7 +2,7 @@ import { PublicationOptions, WaveManager } from '~/admin-kit/app-updates/distrib
 import type { AppUpdate as OtaUpdateDto } from '@/domain/app-update';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { requireOptionalNativeModule } from 'expo';
-import { Stack } from 'expo-router';
+import { Stack, useIsFocused } from 'expo-router';
 import { useState } from 'react';
 import { Alert, ActionSheetIOS, Platform, StyleSheet, View } from 'react-native';
 import { NoPermission, useCan } from '~/admin-kit/components';
@@ -51,6 +51,7 @@ function status(u: OtaUpdateDto, live: boolean): { label: string; tone: StatusTo
 }
 
 export default function UpdatesScreen() {
+  const focused = useIsFocused();
   const t = useTheme();
   const can = useCan(),
     allowed = can('site.manage'),
@@ -60,7 +61,8 @@ export default function UpdatesScreen() {
   const list = useQuery({
     queryKey: ['admin', 'app-updates'],
     queryFn: api.admin.appUpdates,
-    enabled: allowed,
+    enabled: allowed && focused,
+    staleTime: 0,
     refetchInterval: 30_000,
   });
   const change = useMutation({

@@ -8,18 +8,12 @@ import { Wordmark } from '~/shared/wordmark';
 import { useRef, useState } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
 import { api, errorMessage } from '@/api';
-import { DEMO_ACCOUNTS, DEMO_PASSWORD } from '@/api/mock/seed';
+import { DEMO_OPTIONS, DEMO_PASSWORD } from '~/shared/demo-login';
 import { DEMO_DATA } from '@/config/env';
 import { canEnterConsole } from '@/domain/permissions';
 import { loginSchema, parseValues, type FieldErrors, type LoginInput } from '@/domain/schemas';
 import { useLogout } from '@/features/auth/session';
 import { Button, Chips, GUTTER, TextField, Txt, space, useTheme } from '~/ds';
-
-/** 데모 데이터가 활성화된 환경에서만 노출하는 동아리 담당자·직원·관리자 계정 (웹 관리자 로그인과 같은 목록) */
-const STAFF_DEMOS = DEMO_ACCOUNTS.filter((a) =>
-  ['leader@demo.test', 'staff@demo.test', 'admin@demo.test', 'developer@demo.test'].includes(a.email),
-);
-const DEMO_OPTIONS = STAFF_DEMOS.map((a) => ({ value: a.email as string, label: a.label as string }));
 
 export default function Login() {
   const motion = useLoginMotion();

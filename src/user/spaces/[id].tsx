@@ -1,3 +1,4 @@
+import { TabletColumns, useTabletLayout } from '~/ds/tablet';
 import { openScreen } from '~/shared/navigation';
 import { SpacePhoto } from '~/user-kit/space-photo';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -141,6 +142,7 @@ function SlotGrid({
 
 function ReservationForm({ space: sp, session }: { space: Space; session: Session }) {
   const t = useTheme();
+  const { wide } = useTabletLayout();
   const qc = useQueryClient();
   const dates = useMemo(reservableDates, []);
   const [date, setDate] = useState(dates[0] ?? '');
@@ -214,100 +216,109 @@ function ReservationForm({ space: sp, session }: { space: Space; session: Sessio
     >
       <SpaceHero s={sp} />
 
-      <SectionHeader title="날짜 선택" />
-      <DateStrip
-        dates={dates}
-        value={date}
-        onChange={(d) => {
-          setDate(d);
-          setRange(null);
-        }}
-      />
-      <Gutter style={{ paddingTop: space.xs }}>
-        <Txt variant="caption" color="textTertiary">
-          {date ? `${formatShortDate(`${date}T12:00:00+09:00`)} · 일요일·공휴일은 예약할 수 없습니다` : ''}
-        </Txt>
-      </Gutter>
+      <TabletColumns first={1.27} top={space.xs}>
+        <>
+          <SectionHeader title="날짜 선택" />
+          <DateStrip
+            dates={dates}
+            value={date}
+            onChange={(d) => {
+              setDate(d);
+              setRange(null);
+            }}
+          />
+          <Gutter style={{ paddingTop: space.xs }}>
+            <Txt variant="caption" color="textTertiary">
+              {date ? `${formatShortDate(`${date}T12:00:00+09:00`)} · 일요일·공휴일은 예약할 수 없습니다` : ''}
+            </Txt>
+          </Gutter>
 
-      <SectionHeader title="시간 선택" />
-      <Gutter style={{ paddingBottom: space.sm }}>
-        <Txt variant="caption" color="textTertiary">
-          시작 시간을 누른 뒤 끝 시간을 누르세요. (1시간 단위, 최대 {RESERVATION_MAX_HOURS}시간)
-        </Txt>
-      </Gutter>
-      <QueryBoundary
-        query={slots}
-        isEmpty={(d) => d.length === 0}
-        empty={{ title: '선택한 날짜는 예약할 수 없는 날입니다' }}
-      >
-        {(data) => <SlotGrid slots={data} range={range} onChange={setRange} />}
-      </QueryBoundary>
-      <Gutter style={{ paddingTop: space.sm, gap: 4 }}>
-        <Txt variant="bodyStrong" color={summary ? 'action' : 'textTertiary'}>
-          {summary ?? '선택한 시간이 없습니다'}
-        </Txt>
-        {timeError ? (
-          <Txt variant="caption" color={t.tone.danger.fg}>
-            {timeError}
-          </Txt>
-        ) : null}
-      </Gutter>
-
-      <Divider />
-      <FormSection title="예약 정보">
-        <TextField
-          label="이용 인원"
-          value={headcount}
-          onChangeText={setHeadcount}
-          placeholder="인원 수"
-          keyboardType="number-pad"
-          hint={`최대 ${sp.capacity}명`}
-          error={errors.headcount}
-        />
-        <TextField
-          label="연락처"
-          value={phone}
-          onChangeText={setPhone}
-          placeholder="010-1234-5678"
-          keyboardType="phone-pad"
-          autoComplete="tel"
-          error={errors.phone}
-        />
-        <TextField
-          label="이용 목적"
-          value={purpose}
-          onChangeText={setPurpose}
-          placeholder="예) 동아리 정기 연습"
-          multiline
-          maxLength={300}
-          error={errors.purpose}
-        />
-        <SwitchRow
-          label="[필수] 개인정보 수집·이용 동의"
-          description="예약 확인과 연락을 위해 이름·연락처를 수집·이용합니다."
-          value={agree}
-          onValueChange={setAgree}
-          error={errors.agreePrivacy}
-        />
-      </FormSection>
+          <SectionHeader title="시간 선택" />
+          <Gutter style={{ paddingBottom: space.sm }}>
+            <Txt variant="caption" color="textTertiary">
+              시작 시간을 누른 뒤 끝 시간을 누르세요. (1시간 단위, 최대 {RESERVATION_MAX_HOURS}시간)
+            </Txt>
+          </Gutter>
+          <QueryBoundary
+            query={slots}
+            layout="slots"
+            isEmpty={(d) => d.length === 0}
+            empty={{ title: '선택한 날짜는 예약할 수 없는 날입니다' }}
+          >
+            {(data) => <SlotGrid slots={data} range={range} onChange={setRange} />}
+          </QueryBoundary>
+          <Gutter style={{ paddingTop: space.sm, gap: 4 }}>
+            <Txt variant="bodyStrong" color={summary ? 'action' : 'textTertiary'}>
+              {summary ?? '선택한 시간이 없습니다'}
+            </Txt>
+            {timeError ? (
+              <Txt variant="caption" color={t.tone.danger.fg}>
+                {timeError}
+              </Txt>
+            ) : null}
+          </Gutter>
+        </>
+        <>
+          {!wide && <Divider />}
+          <FormSection title="예약 정보">
+            <TextField
+              label="이용 인원"
+              value={headcount}
+              onChangeText={setHeadcount}
+              placeholder="인원 수"
+              keyboardType="number-pad"
+              hint={`최대 ${sp.capacity}명`}
+              error={errors.headcount}
+            />
+            <TextField
+              label="연락처"
+              value={phone}
+              onChangeText={setPhone}
+              placeholder="010-1234-5678"
+              keyboardType="phone-pad"
+              autoComplete="tel"
+              error={errors.phone}
+            />
+            <TextField
+              label="이용 목적"
+              value={purpose}
+              onChangeText={setPurpose}
+              placeholder="예) 동아리 정기 연습"
+              multiline
+              maxLength={300}
+              error={errors.purpose}
+            />
+            <SwitchRow
+              label="[필수] 개인정보 수집·이용 동의"
+              description="예약 확인과 연락을 위해 이름·연락처를 수집·이용합니다."
+              value={agree}
+              onValueChange={setAgree}
+              error={errors.agreePrivacy}
+            />
+          </FormSection>
+        </>
+      </TabletColumns>
     </Screen>
   );
 }
 
 function SpaceHero({ s }: { s: Space }) {
+  const { wide, expanded } = useTabletLayout();
   return (
     <>
-      <Gutter style={{ paddingTop: space.sm }}>
-        <SpacePhoto space={s} />
+      <Gutter style={wide ? { paddingHorizontal: space.xxxl, paddingTop: 14 } : { paddingTop: space.sm }}>
+        <SpacePhoto space={s} ratio={wide ? (expanded ? 3.2 : 2.4) : undefined} />
       </Gutter>
-      <Hero eyebrow={s.floor} title={s.name}>
-        <Txt variant="body" color="textSecondary">
-          {s.description}
-        </Txt>
-        <Txt variant="caption" color="textTertiary">
-          최대 {s.capacity}명 · 1시간 단위, 최대 {RESERVATION_MAX_HOURS}시간 · 담당자 확인 후 확정
-        </Txt>
-      </Hero>
+      <View style={wide && { paddingHorizontal: space.md }}>
+        <Hero eyebrow={s.floor} title={s.name}>
+          <Txt variant="body" color="textSecondary">
+            {s.description}
+          </Txt>
+          <Txt variant="caption" color="textTertiary">
+            최대 {s.capacity}명 · 1시간 단위, 최대 {RESERVATION_MAX_HOURS}시간 · 담당자 확인 후 확정
+          </Txt>
+        </Hero>
+      </View>
     </>
   );
 }
