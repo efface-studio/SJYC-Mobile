@@ -1780,6 +1780,7 @@ export const mockClient: ApiClient = {
         respond((db) => {
           requirePermission(db, 'space.manage');
           const list = db.reservations
+            .filter((r) => !q.id || r.id === q.id)
             .filter((r) => !q.status || r.status === q.status)
             .filter((r) => !q.spaceId || r.spaceId === q.spaceId)
             .filter((r) => !q.date || r.date === q.date)

@@ -1,3 +1,5 @@
+import { useTabletLayout } from '~/ds/tablet';
+import { TabletReview } from '~/admin-kit/tablet-review';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -32,10 +34,11 @@ export default function InquiryDetail() {
   });
 
   if (!allowed) return <NoPermission />;
-  return <QueryBoundary layout="detail" query={query}>{(x) => <InquiryView inquiry={x} />}</QueryBoundary>;
+  return <QueryBoundary layout="review" query={query}>{(x) => <InquiryView key={x.id} inquiry={x} />}</QueryBoundary>;
 }
 
 function InquiryView({ inquiry: x }: { inquiry: Inquiry }) {
+  const { wide } = useTabletLayout();
   const invalidate = useInvalidateAdmin();
   const [body, setBody] = useState(x.answer?.body ?? '');
   const [error, setError] = useState<string>();
@@ -59,37 +62,39 @@ function InquiryView({ inquiry: x }: { inquiry: Inquiry }) {
   };
 
   return (
-    <Screen
-      footer={
-        <StickyFooter>
-          <Button label={x.answer ? '답변 수정' : '답변 등록'} onPress={submit} loading={save.isPending} />
-        </StickyFooter>
-      }
-    >
-      <DetailHeader
-        meta={`${INQUIRY_CATEGORY_LABEL[x.category]} · ${x.authorName} · ${formatDateTime(x.createdAt)}`}
-        title={x.title}
-        status={INQUIRY_STATUS[x.status]}
-      />
-      <Gutter>
-        <TextBlock>{x.body}</TextBlock>
-      </Gutter>
-      <Divider />
-      <FormSection title={x.answer ? '답변 수정' : '답변 작성'}>
-        {x.answer && (
-          <Txt variant="caption" color="textTertiary" style={{ marginTop: -space.sm }}>
-            {x.answer.answeredBy} · {formatDateTime(x.answer.answeredAt)} 등록
-          </Txt>
-        )}
-        <TextField
-          value={body}
-          onChangeText={setBody}
-          placeholder="문의자에게 보낼 답변을 입력해 주세요"
-          multiline
-          autoFocus={!x.answer}
-          error={error}
+    <TabletReview queue="inquiries" current={x} busy={save.isPending} dirty={body !== (x.answer?.body ?? '')}>
+      <Screen
+        footer={
+          <StickyFooter>
+            <Button label={x.answer ? '답변 수정' : '답변 등록'} onPress={submit} loading={save.isPending} />
+          </StickyFooter>
+        }
+      >
+        <DetailHeader
+          meta={`${INQUIRY_CATEGORY_LABEL[x.category]} · ${x.authorName} · ${formatDateTime(x.createdAt)}`}
+          title={x.title}
+          status={INQUIRY_STATUS[x.status]}
         />
-      </FormSection>
-    </Screen>
+        <Gutter>
+          <TextBlock>{x.body}</TextBlock>
+        </Gutter>
+        <Divider />
+        <FormSection title={x.answer ? '답변 수정' : '답변 작성'}>
+          {x.answer && (
+            <Txt variant="caption" color="textTertiary" style={{ marginTop: -space.sm }}>
+              {x.answer.answeredBy} · {formatDateTime(x.answer.answeredAt)} 등록
+            </Txt>
+          )}
+          <TextField
+            value={body}
+            onChangeText={setBody}
+            placeholder="문의자에게 보낼 답변을 입력해 주세요"
+            multiline
+            autoFocus={!wide && !x.answer}
+            error={error}
+          />
+        </FormSection>
+      </Screen>
+    </TabletReview>
   );
 }

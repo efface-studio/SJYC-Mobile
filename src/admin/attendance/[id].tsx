@@ -1,3 +1,4 @@
+import { TabletColumns } from '~/ds/tablet';
 import { CheckIn } from '~/shared/attendance-controls';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
@@ -110,63 +111,69 @@ function SessionView({ session }: { session: AttendanceSession }) {
 
   return (
     <Screen>
-      <Gutter style={{ gap: 4, paddingVertical: space.lg }}>
-        <Txt variant="caption" color="textTertiary">
-          {ATTENDANCE_TARGET_LABEL[session.targetType]} · {session.targetName}
-        </Txt>
-        <Txt variant="title1">
-          {session.date} {session.title}
-        </Txt>
-        <Txt variant="caption" color="textSecondary">
-          {STATUSES.map((s) => `${ATTENDANCE_STATUS[s].text} ${c[s]}`).join(' · ')} · 미체크 {c.unchecked}
-        </Txt>
-      </Gutter>
-      <CheckIn session={session} onChange={update} />
-      <SectionHeader title={`명단 ${session.records.length}명`} />
-      <Gutter style={{ paddingBottom: space.md }}>
-        <Button
-          label={`미체크 ${unchecked.length}명 모두 출석`}
-          variant="secondary"
-          size="md"
-          disabled={unchecked.length === 0 || mark.isPending}
-          onPress={() => mark.mutate(unchecked.map((r) => ({ userId: r.userId, status: 'present' })))}
-        />
-      </Gutter>
-      {session.records.map((r, i) => (
-        <View key={r.userId}>
-          {i > 0 && <Divider inset={20} />}
-          <Gutter style={styles.row}>
-            <Txt variant="bodyStrong">{r.name}</Txt>
+      <TabletColumns second={1.3} top={10}>
+        <>
+          <Gutter style={{ gap: 4, paddingVertical: space.lg }}>
             <Txt variant="caption" color="textTertiary">
-              {r.status && r.checkedAt
-                ? `${r.method === 'self' ? '본인 출석 코드' : '담당자 체크'} · ${formatDateTime(r.checkedAt)}`
-                : '미체크'}
-              {r.note ? ` · ${r.note}` : ''}
+              {ATTENDANCE_TARGET_LABEL[session.targetType]} · {session.targetName}
             </Txt>
-            <StatusPicker
-              name={r.name}
-              value={r.status}
-              onChange={(status) => mark.mutate([{ userId: r.userId, status }])}
+            <Txt variant="title1">
+              {session.date} {session.title}
+            </Txt>
+            <Txt variant="caption" color="textSecondary">
+              {STATUSES.map((s) => `${ATTENDANCE_STATUS[s].text} ${c[s]}`).join(' · ')} · 미체크 {c.unchecked}
+            </Txt>
+          </Gutter>
+          <CheckIn session={session} onChange={update} />
+        </>
+        <>
+          <SectionHeader title={`명단 ${session.records.length}명`} />
+          <Gutter style={{ paddingBottom: space.md }}>
+            <Button
+              label={`미체크 ${unchecked.length}명 모두 출석`}
+              variant="secondary"
+              size="md"
+              disabled={unchecked.length === 0 || mark.isPending}
+              onPress={() => mark.mutate(unchecked.map((r) => ({ userId: r.userId, status: 'present' })))}
             />
           </Gutter>
-        </View>
-      ))}
-      <Divider />
-      <Gutter style={{ paddingVertical: space.lg }}>
-        <DangerTextButton
-          label="출석부 삭제"
-          disabled={remove.isPending}
-          onPress={async () => {
-            const ok = await confirm({
-              title: '출석부를 삭제할까요?',
-              message: '이 회차의 출석 기록이 모두 지워지고 통계에서도 빠집니다.',
-              confirmLabel: '삭제',
-              destructive: true,
-            });
-            if (ok) remove.mutate();
-          }}
-        />
-      </Gutter>
+          {session.records.map((r, i) => (
+            <View key={r.userId}>
+              {i > 0 && <Divider inset={20} />}
+              <Gutter style={styles.row}>
+                <Txt variant="bodyStrong">{r.name}</Txt>
+                <Txt variant="caption" color="textTertiary">
+                  {r.status && r.checkedAt
+                    ? `${r.method === 'self' ? '본인 출석 코드' : '담당자 체크'} · ${formatDateTime(r.checkedAt)}`
+                    : '미체크'}
+                  {r.note ? ` · ${r.note}` : ''}
+                </Txt>
+                <StatusPicker
+                  name={r.name}
+                  value={r.status}
+                  onChange={(status) => mark.mutate([{ userId: r.userId, status }])}
+                />
+              </Gutter>
+            </View>
+          ))}
+          <Divider />
+          <Gutter style={{ paddingVertical: space.lg }}>
+            <DangerTextButton
+              label="출석부 삭제"
+              disabled={remove.isPending}
+              onPress={async () => {
+                const ok = await confirm({
+                  title: '출석부를 삭제할까요?',
+                  message: '이 회차의 출석 기록이 모두 지워지고 통계에서도 빠집니다.',
+                  confirmLabel: '삭제',
+                  destructive: true,
+                });
+                if (ok) remove.mutate();
+              }}
+            />
+          </Gutter>
+        </>
+      </TabletColumns>
     </Screen>
   );
 }
@@ -180,7 +187,7 @@ export default function AttendanceSessionScreen() {
   return (
     <>
       <Stack.Screen options={{ title: '출석부' }} />
-      <QueryBoundary layout="detail" query={query}>{(s) => <SessionView session={s} />}</QueryBoundary>
+      <QueryBoundary layout="attendance" query={query}>{(s) => <SessionView session={s} />}</QueryBoundary>
     </>
   );
 }
