@@ -60,7 +60,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   name: f.name,
   slug: f.slug,
   scheme: f.scheme,
-  version: "0.1.0",
+  version: "1.0.0",
   runtimeVersion: { policy: 'fingerprint' },
   updates: otaCertificate && otaBase ? {
     enabled:true, url:otaBase+'/ota/manifest', checkAutomatically:'ON_ERROR_RECOVERY', fallbackToCacheTimeout:0,
@@ -73,7 +73,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   userInterfaceStyle: "automatic",
   ios: {
     bundleIdentifier: f.iosBundleId,
-    buildNumber: '4',
+    buildNumber: '5',
     usesAppleSignIn: nativeAppleSignIn,
     supportsTablet: true,
     config: { usesNonExemptEncryption: false },
