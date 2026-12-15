@@ -1,3 +1,4 @@
+import { TabletColumns, useTabletLayout } from '~/ds/tablet';
 import { openScreen } from '~/shared/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
@@ -72,6 +73,7 @@ const HOME_SHORTCUTS = [
 
 export default function HomeScreen() {
   const { width, fontScale } = useWindowDimensions();
+  const { wide } = useTabletLayout();
   const stackedShortcuts = (width - 40) / Math.max(1, fontScale) < 290;
   const t = useTheme();
   const programs = useQuery({
@@ -110,7 +112,7 @@ export default function HomeScreen() {
         ])
       }
     >
-      <Gutter>
+      <Gutter style={wide && { paddingTop: 14, paddingHorizontal: space.xxxl }}>
         {settings.isPending || (config?.automatic && !published.length && programs.isPending && clubs.isPending) ? <LoadingState layout="banner" /> : <HomeBanner config={config} programs={programs.data?.items ?? []} clubs={clubs.data ?? []} />}
         <View style={[styles.shortcutRow, stackedShortcuts && styles.shortcutColumn]}>
           {HOME_SHORTCUTS.map((item) => (
@@ -119,7 +121,11 @@ export default function HomeScreen() {
               rounded={12}
               accessibilityLabel={item.label}
               onPress={() => router.navigate(item.href)}
-              style={[styles.shortcut, { borderColor: t.line }]}
+              style={[
+                styles.shortcut,
+                { borderColor: t.line },
+                wide && { minHeight: 64, paddingHorizontal: 18 },
+              ]}
             >
               <Icon ios={item.ios} android={item.android} color={t.action} size={18} />
               <Txt variant="label" style={{ flex: 1 }}>{item.label}</Txt>
@@ -129,47 +135,51 @@ export default function HomeScreen() {
         </View>
       </Gutter>
 
-      <SectionHeader
-        title="모집 중인 프로그램"
-        action="전체 보기"
-        onAction={() => router.navigate('/programs')}
-      />
-      <QueryBoundary
-        layout="program" query={programs}
-        isEmpty={(d) => d.items.length === 0}
-        empty={{ title: '지금 모집 중인 프로그램이 없습니다' }}
-      >
-        {(data) => (
-          <Rows>
-            {data.items.slice(0, 3).map((p) => {
-              const cover = published.find((b) => b.path === '/programs/' + p.id && b.image.startsWith('https://'));
-              return <ProgramRow key={p.id} p={p} category={categoryName(p.categoryId)} photo={cover?.image ?? programPhoto(p)} />;
-            })}
-          </Rows>
-        )}
-      </QueryBoundary>
-
-      <SectionHeader title="공지사항" action="전체 보기" onAction={() => openScreen('/notices')} />
-      <QueryBoundary
-        query={notices}
-        isEmpty={(data) => data.items.length === 0}
-        empty={{ title: '등록된 공지사항이 없습니다' }}
-      >
-        {(data) =>
-          data.items.map((n, i) => (
-            <View key={n.id}>
-              {i > 0 && <Divider inset={20} />}
-              <ListRow
-                meta={`${NOTICE_CATEGORY_LABEL[n.category]} · ${n.publishedAt ? formatDate(n.publishedAt) : ''}`}
-                title={n.title}
-                titlePrefix={n.pinned ? <Badge text="중요" tone="brand" /> : undefined}
-                onPress={() => openScreen(`/notices/${n.id}`)}
-              />
-            </View>
-          ))
-        }
-      </QueryBoundary>
-
+      <TabletColumns first={1.1} top={space.xxl}>
+        <>
+          <SectionHeader
+            title="모집 중인 프로그램"
+            action="전체 보기"
+            onAction={() => router.navigate('/programs')}
+          />
+          <QueryBoundary
+            layout="program" query={programs}
+            isEmpty={(d) => d.items.length === 0}
+            empty={{ title: '지금 모집 중인 프로그램이 없습니다' }}
+          >
+            {(data) => (
+              <Rows>
+                {data.items.slice(0, 3).map((p) => {
+                  const cover = published.find((b) => b.path === '/programs/' + p.id && b.image.startsWith('https://'));
+                  return <ProgramRow key={p.id} p={p} category={categoryName(p.categoryId)} photo={cover?.image ?? programPhoto(p)} />;
+                })}
+              </Rows>
+            )}
+          </QueryBoundary>
+        </>
+        <>
+          <SectionHeader title="공지사항" action="전체 보기" onAction={() => openScreen('/notices')} />
+          <QueryBoundary
+            query={notices}
+            isEmpty={(data) => data.items.length === 0}
+            empty={{ title: '등록된 공지사항이 없습니다' }}
+          >
+            {(data) =>
+              data.items.map((n, i) => (
+                <View key={n.id}>
+                  {i > 0 && <Divider inset={20} />}
+                  <ListRow
+                    meta={`${NOTICE_CATEGORY_LABEL[n.category]} · ${n.publishedAt ? formatDate(n.publishedAt) : ''}`}
+                    title={n.title}
+                    titlePrefix={n.pinned ? <Badge text="중요" tone="brand" /> : undefined}
+                    onPress={() => openScreen(`/notices/${n.id}`)}
+                  />
+                </View>
+              ))
+            }
+          </QueryBoundary>
+        </>
+      </TabletColumns>
       {photos.length > 0 && (
         <>
           <SectionHeader title="센터 소식" action="전체 보기" onAction={() => openScreen('/gallery')} />

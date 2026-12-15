@@ -1,9 +1,11 @@
+import { TabletColumns, useTabletLayout } from '~/ds/tablet';
+import { photoPage } from '~/ds/tablet-layout';
 import { MemberSections } from '~/user-kit/club-member-sections';
 import { openScreen } from '~/shared/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
-import { useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { api, errorMessage, isApiError } from '@/api';
 import { CLUB_APPLICATION_STATUS } from '@/domain/labels';
 import { clubApplySchema, parseValues, type FieldErrors } from '@/domain/schemas';
@@ -46,22 +48,36 @@ const PHOTO_RATIO = 4 / 3;
 
 /** 가로로 넘기는 사진 — 사진마다 설명과 출처를 함께 표시 */
 function PhotoCarousel({ photos, name }: { photos: MediaPhoto[]; name: string }) {
-  const { width } = useWindowDimensions();
-  const [index, setIndex] = useState(0);
-  const current = photos[Math.min(index, photos.length - 1)];
+  const { wide, expanded, width: windowWidth } = useTabletLayout();
+  const scroll = useRef<ScrollView>(null);
+  const [measured, setMeasured] = useState(0);
+  const [page, setPage] = useState(0);
+  const width = measured || windowWidth;
+  const index = Math.max(0, Math.min(page, photos.length - 1));
+  const current = photos[index];
+  const ratio = wide ? (expanded ? 2.7 : 2.05) : PHOTO_RATIO;
+
+  useEffect(() => {
+    scroll.current?.scrollTo({ x: index * width, animated: false });
+  }, [width, index]);
   if (!current) return null;
   return (
-    <View>
-      <View>
+    <View style={wide && { paddingHorizontal: space.xxxl, paddingTop: 14, marginBottom: 6 }}>
+      <View
+        style={wide && { borderRadius: 18, overflow: 'hidden' }}
+        onLayout={(e) => setMeasured(e.nativeEvent.layout.width)}
+      >
         <ScrollView
+          ref={scroll}
+          directionalLockEnabled
           horizontal
           pagingEnabled
           showsHorizontalScrollIndicator={false}
-          onMomentumScrollEnd={(e) => setIndex(Math.round(e.nativeEvent.contentOffset.x / width))}
+          onMomentumScrollEnd={(e) => setPage(photoPage(e.nativeEvent.contentOffset.x, width, photos.length))}
         >
           {photos.map((p, i) => (
             <View key={`${p.url}-${i}`} style={{ width }}>
-              <Photo uri={p.url} alt={p.caption || `${name} 활동 사진 ${i + 1}`} ratio={PHOTO_RATIO} />
+              <Photo uri={p.url} alt={p.caption || `${name} 활동 사진 ${i + 1}`} ratio={ratio} />
             </View>
           ))}
         </ScrollView>
@@ -126,6 +142,7 @@ function Timeline({ items }: { items: ClubActivity[] }) {
 }
 
 function ClubDetail({ club: c }: { club: Club }) {
+  const { wide } = useTabletLayout();
   const qc = useQueryClient();
   const { data: session } = useSession();
   const myClubs = useQuery({ queryKey: ['my-clubs'], queryFn: () => api.me.clubs(), enabled: !!session });
@@ -150,7 +167,8 @@ function ClubDetail({ club: c }: { club: Club }) {
   });
 
   const membership = myClubs.data?.find((m) => m.club.id === c.id);
-  const pending = myApps.data?.find((a) => a.clubId === c.id && a.status === 'pending');
+  const applications = myApps.data?.filter((a) => a.clubId === c.id) ?? [];
+  const pending = applications.find((a) => a.status === 'pending');
   const canApply = !!session && !membership && !pending && c.recruiting;
 
   const submit = () => {
@@ -178,93 +196,98 @@ function ClubDetail({ club: c }: { club: Club }) {
   return (
     <Screen footer={footer ? <StickyFooter>{footer}</StickyFooter> : undefined}>
       <PhotoCarousel photos={c.photos} name={c.name} />
-      <Hero eyebrow={c.field} title={c.name}>
-        <View style={styles.badges}>
-          {c.recruiting ? <Badge text="모집 중" tone="brand" /> : <Badge text="현재 모집 없음" />}
-          {membership && (
-            <Badge text={membership.role === 'leader' ? '내 동아리 · 대표' : '내 동아리'} tone="success" />
-          )}
-        </View>
-        <Txt variant="body" color="textSecondary">
-          {c.summary}
-        </Txt>
-      </Hero>
-      <Gutter style={{ paddingBottom: space.lg }}>
-        <InfoRow label="활동 분야" value={c.field} />
-        {c.target ? <InfoRow label="대상" value={c.target} /> : null}
-        <InfoRow label="모임 안내" value={c.meetingInfo} />
-        <InfoRow label="인원" value={`${c.memberCount}명`} />
-      </Gutter>
-
-      <SectionHeader title="소개" />
-      <Gutter>
-        <Article>{c.description}</Article>
-      </Gutter>
-
-      {c.activities.length > 0 && (
+      <TabletColumns first={1.02} top={18} enabled={!!membership || canApply || applications.length > 0}>
         <>
-          <SectionHeader title="최근 활동" />
-          <Gutter>
-            <Timeline items={c.activities} />
+          <Hero eyebrow={c.field} title={c.name}>
+            <View style={styles.badges}>
+              {c.recruiting ? <Badge text="모집 중" tone="brand" /> : <Badge text="현재 모집 없음" />}
+              {membership && (
+                <Badge text={membership.role === 'leader' ? '내 동아리 · 대표' : '내 동아리'} tone="success" />
+              )}
+            </View>
+            <Txt variant="body" color="textSecondary">
+              {c.summary}
+            </Txt>
+          </Hero>
+          <Gutter style={{ paddingBottom: space.lg }}>
+            <InfoRow label="활동 분야" value={c.field} />
+            {c.target ? <InfoRow label="대상" value={c.target} /> : null}
+            <InfoRow label="모임 안내" value={c.meetingInfo} />
+            <InfoRow label="인원" value={`${c.memberCount}명`} />
           </Gutter>
-        </>
-      )}
 
-      {c.sourceUrls.length > 0 && (
-        <Gutter style={styles.sources}>
-          <Txt variant="small" color="textTertiary">
-            정보 출처
-          </Txt>
-          {c.sourceUrls.filter(isExternal).map((u) => (
-            <Tap
-              key={u}
-              onPress={() => openExternal(u)}
-              accessibilityLabel={`출처 ${hostOf(u)} 열기`}
-              style={{ paddingVertical: 6 }}
-            >
-              <Txt variant="small" color="textSecondary" numberOfLines={1}>
-                {u.replace(/^https?:\/\//i, '')} ↗
+          <SectionHeader title="소개" />
+          <Gutter>
+            <Article>{c.description}</Article>
+          </Gutter>
+
+          {c.activities.length > 0 && (
+            <>
+              <SectionHeader title="최근 활동" />
+              <Gutter>
+                <Timeline items={c.activities} />
+              </Gutter>
+            </>
+          )}
+
+          {c.sourceUrls.length > 0 && (
+            <Gutter style={styles.sources}>
+              <Txt variant="small" color="textTertiary">
+                정보 출처
               </Txt>
-            </Tap>
-          ))}
-        </Gutter>
-      )}
-
-      {myApps.data?.filter((a) => a.clubId === c.id).map((a) => (
-        <Gutter key={a.id}><Button variant="text" size="md" label={`${formatDate(a.createdAt)} 가입 신청 내역`} onPress={() => openScreen(`/my/club-applications/${a.id}`)} /></Gutter>
-      ))}
-      {membership ? (
-        <MemberSections clubId={c.id} />
-      ) : pending ? (
-        <Gutter style={{ paddingTop: space.lg }}>
-          <Callout tone="info" title={`가입 신청 ${CLUB_APPLICATION_STATUS.pending.text}`}>
-            {formatDate(pending.createdAt)}에 신청했습니다. 결과는 MY 탭에서 확인할 수 있습니다.
-          </Callout>
-        </Gutter>
-      ) : canApply ? (
-        <>
-          <Divider />
-          <FormSection title="가입 신청">
-            <TextField
-              label="가입 동기 (10~500자)"
-              value={motivation}
-              onChangeText={setMotivation}
-              multiline
-              maxLength={500}
-              placeholder="동아리 대표와 담당 선생님이 확인합니다"
-              hint={`${motivation.length}/500`}
-              error={errors.motivation}
-            />
-            <SwitchRow
-              label="[필수] 개인정보 제공 동의"
-              description="가입 검토를 위해 이름과 가입 동기를 동아리 대표·담당 선생님에게 제공합니다."
-              value={agree}
-              onValueChange={setAgree}
-              error={errors.agreePrivacy}
-            />
-          </FormSection>
+              {c.sourceUrls.filter(isExternal).map((u) => (
+                <Tap
+                  key={u}
+                  onPress={() => openExternal(u)}
+                  accessibilityLabel={`출처 ${hostOf(u)} 열기`}
+                  style={{ paddingVertical: 6 }}
+                >
+                  <Txt variant="small" color="textSecondary" numberOfLines={1}>
+                    {u.replace(/^https?:\/\//i, '')} ↗
+                  </Txt>
+                </Tap>
+              ))}
+            </Gutter>
+          )}
         </>
-      ) : null}
+        <>
+          {applications.map((a) => (
+            <Gutter key={a.id}><Button variant="text" size="md" label={`${formatDate(a.createdAt)} 가입 신청 내역`} onPress={() => openScreen(`/my/club-applications/${a.id}`)} /></Gutter>
+          ))}
+          {membership ? (
+            <MemberSections clubId={c.id} />
+          ) : pending ? (
+            <Gutter style={{ paddingTop: space.lg }}>
+              <Callout tone="info" title={`가입 신청 ${CLUB_APPLICATION_STATUS.pending.text}`}>
+                {formatDate(pending.createdAt)}에 신청했습니다. 결과는 MY 탭에서 확인할 수 있습니다.
+              </Callout>
+            </Gutter>
+          ) : canApply ? (
+            <>
+              {!wide && <Divider />}
+              <FormSection title="가입 신청">
+                <TextField
+                  label="가입 동기 (10~500자)"
+                  value={motivation}
+                  onChangeText={setMotivation}
+                  multiline
+                  maxLength={500}
+                  placeholder="동아리 대표와 담당 선생님이 확인합니다"
+                  hint={`${motivation.length}/500`}
+                  error={errors.motivation}
+                />
+                <SwitchRow
+                  label="[필수] 개인정보 제공 동의"
+                  description="가입 검토를 위해 이름과 가입 동기를 동아리 대표·담당 선생님에게 제공합니다."
+                  value={agree}
+                  onValueChange={setAgree}
+                  error={errors.agreePrivacy}
+                />
+              </FormSection>
+            </>
+          ) : null}
+        </>
+      </TabletColumns>
     </Screen>
   );
 }

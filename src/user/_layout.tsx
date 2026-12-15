@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Stack } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -36,7 +37,7 @@ function UserNavigator({ready}:{ready:boolean}) {
   if (access === 'checking')
     return (
       <Screen>
-        <LoadingState />
+        <LoadingState layout="home" />
       </Screen>
     );
   if (access === 'error')
@@ -79,7 +80,13 @@ function UserNavigator({ready}:{ready:boolean}) {
         <Stack.Screen name="my/applications/[id]" options={{ title: '신청 내역' }} />
         <Stack.Screen name="my/club-applications/[id]" options={{ title: '동아리 가입 신청' }} />
         <Stack.Screen name="my/profile" options={{ title: '내 정보' }} />
-        <Stack.Screen name="my/check-in" options={{ presentation: 'modal', title: '출석 체크' }} />
+        <Stack.Screen
+          name="my/check-in"
+          options={{
+            presentation: Platform.OS === 'ios' && Platform.isPad ? 'fullScreenModal' : 'modal',
+            title: '출석 체크',
+          }}
+        />
         <Stack.Screen name="my/attendance" options={{ title: '출석' }} />
         <Stack.Screen name="my/withdraw" options={{ title: '회원 탈퇴' }} />
         <Stack.Screen name="dev-tools" options={{ presentation: 'modal', title: '개발 도구' }} />

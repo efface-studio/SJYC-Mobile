@@ -1,3 +1,4 @@
+import { useTabletLayout } from '~/ds/tablet';
 import { Image, type ImageSource } from 'expo-image';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
@@ -53,6 +54,7 @@ export function HomeBanner({
   programs: Program[];
   clubs: Club[];
 }) {
+  const { wide, expanded } = useTabletLayout();
   const today = todayKst();
   const slides = useMemo(
     () => (config ? slidesFor(config, programs, clubs, today) : []),
@@ -75,7 +77,10 @@ export function HomeBanner({
 
   if (!slides.length) return null;
   return (
-    <View style={styles.banner} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+    <View
+      style={[styles.banner, wide && { aspectRatio: expanded ? 3 : 2.15, borderRadius: 18, marginBottom: 12 }]}
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+    >
       {width > 0 && (
         <FlatList
           ref={list}
