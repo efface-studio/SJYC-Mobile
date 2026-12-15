@@ -41,7 +41,21 @@
     }
   },
   "submit": {
-    "production": { "ios": { "ascAppId": "6838997324" } },
-    "production-admin": { "ios": { "ascAppId": "6838997461" } }
+    "production": {
+      "ios": { "ascAppId": "6838997324" },
+      "android": {
+        "serviceAccountKeyPath": "./google-play-service-account.json",
+        "track": "internal",
+        "releaseStatus": "draft"
+      }
+    },
+    "production-admin": {
+      "ios": { "ascAppId": "6838997461" },
+      "android": {
+        "serviceAccountKeyPath": "./google-play-service-account.json",
+        "track": "internal",
+        "releaseStatus": "draft"
+      }
+    }
   }
 }
