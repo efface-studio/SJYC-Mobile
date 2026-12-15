@@ -19,7 +19,7 @@ const SCENARIOS: { value: Scenario; label: string }[] = [
 /** 웹 상단 "개발 도구"와 같은 기능 — mock 모드에서만 열린다 */
 export default function DevToolsScreen() {
   const qc = useQueryClient();
-  const [scenario, setScenario] = useState<Scenario>(() => mockDev.readScenario());
+  const [scenario, setScenario] = useState<Scenario>(() => IS_MOCK ? mockDev.readScenario() : 'normal');
 
   if (!IS_MOCK) {
     return (

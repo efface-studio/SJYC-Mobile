@@ -50,6 +50,10 @@ if (otaCertificate) {
 if (process.env.EAS_BUILD_PROFILE?.startsWith("production") && !otaCertificate) {
   throw new Error("운영 빌드에 SJYC_OTA_CERTIFICATE를 지정해 주세요.");
 }
+if (process.env.EAS_BUILD_PROFILE?.startsWith("production") &&
+    (process.env.EXPO_PUBLIC_API_MODE !== "http" || process.env.EXPO_PUBLIC_DEMO_DATA === "1")) {
+  throw new Error("운영 빌드에는 실서버 API를 지정하고 데모 데이터를 꺼 주세요.");
+}
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
@@ -69,9 +73,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   userInterfaceStyle: "automatic",
   ios: {
     bundleIdentifier: f.iosBundleId,
-    buildNumber: '2',
+    buildNumber: '4',
     usesAppleSignIn: nativeAppleSignIn,
-    supportsTablet: FLAVOR === "admin",
+    supportsTablet: true,
     config: { usesNonExemptEncryption: false },
     infoPlist: { CFBundleAllowMixedLocalizations: true },
   },

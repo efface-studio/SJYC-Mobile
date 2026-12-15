@@ -9,7 +9,7 @@ import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Platform, StyleSheet, View, type TextInput } from 'react-native';
 import { api, errorMessage } from '@/api';
-import { DEMO_ACCOUNTS, DEMO_PASSWORD } from '@/api/mock/seed';
+import { USER_DEMOS, DEMO_PASSWORD } from '~/shared/demo-login';
 import { AuthReveal, LoginSubmit, useLoginMotion } from '~/shared/login-motion';
 import { Wordmark } from '~/shared/wordmark';
 import { DEMO_DATA } from '@/config/env';
@@ -267,9 +267,7 @@ export default function LoginScreen() {
               개발용 데모 계정으로 바로 로그인
             </Txt>
             <View style={styles.demoChips}>
-              {DEMO_ACCOUNTS.filter(
-                (a) => a.email === 'member@demo.test' || a.email === 'leader@demo.test',
-              ).map((a) => (
+              {USER_DEMOS.map((a) => (
                 <Tap
                   key={a.email}
                   rounded={radius.md}
