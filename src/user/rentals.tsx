@@ -1,10 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Stack } from 'expo-router';
+import { Stack, useIsFocused } from 'expo-router';
 import { useState, useRef } from 'react';
-import { View, Platform, TextInput } from 'react-native';
+import { View, Platform, StyleSheet, TextInput } from 'react-native';
 import { useSession } from '@/features/auth/session';
 import { rentalApi } from '@/api/rentals';
-import { errorMessage } from '@/api/errors';
+import { errorMessage, isApiError } from '@/api/errors';
 import {
   loanLabels,
   rentalChoices,
@@ -14,26 +14,49 @@ import {
   type RentalItem,
   type RentalRecord,
 } from '@/domain/rental';
-import { Button, Chips, Divider, Gutter, ListRow, Screen, Txt, useTheme } from '~/ds';
+import { Button, Chips, Divider, Gutter, ListRow, LoadingState, Screen, Txt, useTheme } from '~/ds';
+import { rentalAvailability, rentalInterval, rentalReaders } from '~/shared/rental-refresh';
+import { useTabletLayout } from '~/ds/tablet';
+import { Icon, type IconProps } from '~/shared/icon';
 import { openScreen } from '~/shared/navigation';
+
+function rentalSymbol(item: RentalItem): IconProps['ios'] {
+  if (item.category === '음악 물품') return 'music.note';
+  if (item.category === '게임기') return 'gamecontroller';
+  if (item.category === '보드게임') return 'dice';
+  if (item.name === '탁구 라켓') return 'figure.table.tennis';
+  if (item.name === '농구공') return 'basketball';
+  return 'shippingbox';
+}
+
 export default function Rentals() {
-  const session = useSession(),
-    user = session.data?.user,
-    theme = useTheme(),
-    qc = useQueryClient();
+  const session = useSession();
+  const userId = session.data?.user.id;
+  return <RentalDesk key={userId ?? 'guest'} userId={userId} />;
+}
+
+function RentalDesk({ userId }: { userId?: string }) {
+  const { wide, catalogColumns } = useTabletLayout();
+  const theme = useTheme();
+  const qc = useQueryClient();
+  const [tab, setTab] = useState<'items' | 'mine'>('items');
+  const active = rentalReaders(tab, useIsFocused(), !!userId);
   const catalog = useQuery({
     queryKey: ['rental-items'],
     queryFn: rentalApi.catalog,
-    refetchInterval: 15000,
+    enabled: active.catalog,
+    staleTime: 0,
+    refetchInterval: ({ state }) => rentalInterval(isApiError(state.error) ? state.error.code : undefined),
   });
   const mine = useQuery({
-    queryKey: ['rentals', user?.id],
+    queryKey: ['rentals', userId],
     queryFn: rentalApi.mine,
-    enabled: !!user,
-    refetchInterval: 15000,
+    enabled: active.mine,
+    staleTime: 0,
+    gcTime: 0,
+    refetchInterval: ({ state }) => rentalInterval(isApiError(state.error) ? state.error.code : undefined),
   });
-  const [tab, setTab] = useState<'items' | 'mine'>('items'),
-    [item, setItem] = useState<RentalItem | null>(null),
+  const [selection, setItem] = useState<RentalItem | null>(null),
     [qty, setQty] = useState(1),
     [linked, setLinked] = useState(''),
     [replace, setReplace] = useState<RentalRecord | null>(null);
@@ -47,10 +70,10 @@ export default function Rentals() {
     [onlyStock, setOnlyStock] = useState(false);
   const ticket = useRef(''),
     lock = useRef(false);
-  const refresh = async () => {
+  const refresh = async (changed = false) => {
     await Promise.all([
-      qc.invalidateQueries({ queryKey: ['rental-items'] }),
-      qc.invalidateQueries({ queryKey: ['rentals', user?.id] }),
+      qc.invalidateQueries({ queryKey: ['rental-items'] }, { cancelRefetch: changed }),
+      qc.invalidateQueries({ queryKey: ['rentals', userId] }, { cancelRefetch: changed }),
     ]);
   };
   const open = (i: RentalItem) => {
@@ -70,14 +93,24 @@ export default function Rentals() {
     setMessage('');
     try {
       await job();
+      if (tab === 'items') {
+        // 신청 직전 시작된 조회 결과가 새 내역을 덮지 않게 한다. 탭이 열릴 때 한 번 갱신한다.
+        await qc.cancelQueries({ queryKey: ['rentals', userId] });
+        await qc.invalidateQueries({ queryKey: ['rental-items'], refetchType: 'none' });
+      }
       setItem(null);
       setCancel('');
       setReplace(null);
       setTab('mine');
       setMessage(success);
-      await refresh();
+      if (tab === 'mine') await refresh(true);
     } catch (e) {
       setMessage(errorMessage(e));
+      if (isApiError(e, 'CONFLICT') || isApiError(e, 'NOT_FOUND')) {
+        setConfirm(false);
+        setCancel('');
+        await refresh(true);
+      }
     } finally {
       setBusy(false);
       lock.current = false;
@@ -90,12 +123,16 @@ export default function Rentals() {
   };
   const total = 1 + party.reduce((v, r) => v + r.male + r.female, 0),
     rows = rentalChoices(catalog.data ?? [], replace);
+  const availability = rentalAvailability(rows, selection?.id ?? '', qty, linked);
+  const item = availability.current ?? selection;
+  const visible = rows.filter(
+    (i) => (category === '전체' || category === i.category) && (!onlyStock || i.available > 0),
+  );
   return (
     <>
       <Stack.Screen options={{ title: '물품 대여' }} />
       <Screen onRefresh={refresh}>
-        <Gutter style={{ gap: 16, paddingVertical: 20 }}>
-          <Txt variant="title1">물품 대여</Txt>
+        <Gutter style={[{ gap: 16, paddingVertical: 20 }, wide && { gap: 22, paddingHorizontal: 32 }]}>
           {message && (
             <View accessibilityLiveRegion="polite">
               <Txt>{message}</Txt>
@@ -107,6 +144,8 @@ export default function Rentals() {
               onChange={(value) => {
                 setTab(value);
                 setReplace(null);
+                setCancel('');
+                setMessage('');
               }}
               options={[
                 { label: '대여 물품', value: 'items' },
@@ -115,12 +154,12 @@ export default function Rentals() {
             />
           )}
           {tab === 'mine' ? (
-            !user ? (
+            !userId ? (
               <Button label="로그인하고 내역 보기" onPress={() => openScreen('/login')} />
             ) : mine.isError ? (
               <Button label={errorMessage(mine.error) + ' · 다시 시도'} onPress={() => void mine.refetch()} />
             ) : mine.isPending ? (
-              <Txt>불러오는 중…</Txt>
+              <LoadingState layout="workflow" />
             ) : mine.data.length ? (
               mine.data.map((r) => (
                 <View key={r.id} style={{ gap: 8 }}>
@@ -165,11 +204,15 @@ export default function Rentals() {
             )
           ) : catalog.isError ? (
             <Button
-              label={errorMessage(catalog.error) + ' · 다시 시도'}
+              label={
+                (isApiError(catalog.error, 'NOT_FOUND')
+                  ? '대여 서비스 준비 중'
+                  : errorMessage(catalog.error)) + ' · 다시 시도'
+              }
               onPress={() => void catalog.refetch()}
             />
           ) : catalog.isPending ? (
-            <Txt>불러오는 중…</Txt>
+            <LoadingState layout="catalog" />
           ) : !item ? (
             <>
               <Chips
@@ -185,30 +228,47 @@ export default function Rentals() {
                 label={onlyStock ? '전체 재고 보기' : '대여 가능한 물품만 보기'}
                 onPress={() => setOnlyStock(!onlyStock)}
               />
-              {rows
-                .filter(
-                  (i) => (category === '전체' || category === i.category) && (!onlyStock || i.available > 0),
-                )
-                .map((i) => (
-                  <ListRow
+              <View style={wide ? styles.grid : styles.list}>
+                {visible.map((i) => (
+                  <View
                     key={i.id}
-                    title={i.name}
-                    subtitle={i.category + ' · 남은 수량 ' + i.available + '개'}
-                    onPress={() => open(i)}
-                  />
+                    style={
+                      wide && [
+                        styles.cell,
+                        { width: catalogColumns === 3 ? '32%' : '49%', borderColor: theme.line },
+                      ]
+                    }
+                  >
+                    <ListRow
+                      title={i.name}
+                      subtitle={i.category + ' · 남은 수량 ' + i.available + '개'}
+                      leading={
+                        wide && (
+                          <View style={[styles.symbol, { backgroundColor: theme.bgSubtle }]}>
+                            <Icon ios={rentalSymbol(i)} android="category" size={26} color={theme.action} />
+                          </View>
+                        )
+                      }
+                      onPress={() => open(i)}
+                    />
+                  </View>
                 ))}
-              {!rows.some(
-                (i) => (category === '전체' || category === i.category) && (!onlyStock || i.available > 0),
-              ) && <Txt>표시할 물품이 없습니다.</Txt>}
+              </View>
+              {!visible.length && <Txt>표시할 물품이 없습니다.</Txt>}
             </>
           ) : (
             <>
-              <Button variant="secondary" label="물품 목록" onPress={() => setItem(null)} />
+              <Button variant="secondary" label="물품 목록" disabled={busy} onPress={() => setItem(null)} />
               <Txt variant="title3">{item.name}</Txt>
               <Txt>{item.description}</Txt>
               <Txt>
                 {item.durationMinutes}분 이용 · 수령 {item.pickup} · 반납 {item.returnPlace}
               </Txt>
+              {!!availability.reason && (
+                <View accessibilityLiveRegion="polite">
+                  <Txt color="action">{availability.reason}</Txt>
+                </View>
+              )}
               {!confirm ? (
                 <>
                   <Txt>수량 {qty}개</Txt>
@@ -222,13 +282,11 @@ export default function Rentals() {
                     <Button
                       label="수량 늘리기"
                       variant="secondary"
-                      disabled={
-                        qty >= Math.min(item.maxQuantity, rows.find((i) => i.id === item.id)?.available ?? 0)
-                      }
+                      disabled={qty >= availability.limit}
                       onPress={() => setQty(qty + 1)}
                     />
                   </View>
-                  {item.linkedIds.length > 0 && (
+                  {(item.linkedIds.length > 0 || !!linked) && (
                     <Chips
                       value={linked}
                       onChange={setLinked}
@@ -281,20 +339,20 @@ export default function Rentals() {
                       </View>
                     ))}
                   <Button
-                    label={user ? '신청 내용 확인' : '로그인하고 신청'}
-                    disabled={qty > (rows.find((i) => i.id === item.id)?.available ?? 0)}
-                    onPress={() => (user ? setConfirm(true) : openScreen('/login'))}
+                    label={userId ? '신청 내용 확인' : '로그인하고 신청'}
+                    disabled={!!availability.reason}
+                    onPress={() => (userId ? setConfirm(true) : openScreen('/login'))}
                   />
                 </>
               ) : (
                 <>
                   <Txt>
-                    {item.name} {qty}개{linked ? ' · ' + rows.find((i) => i.id === linked)?.name : ''} · 총{' '}
+                    {item.name} {qty}개{availability.linked ? ' · ' + availability.linked.name : ''} · 총{' '}
                     {total}명
                   </Txt>
                   <Button
                     label={replace ? '변경 확정' : '대여 신청 확정'}
-                    disabled={busy}
+                    disabled={busy || !!availability.reason}
                     onPress={() =>
                       void mutate(
                         () =>
@@ -310,7 +368,12 @@ export default function Rentals() {
                       )
                     }
                   />
-                  <Button variant="secondary" label="수정" onPress={() => setConfirm(false)} />
+                  <Button
+                    variant="secondary"
+                    label="수정"
+                    disabled={busy}
+                    onPress={() => setConfirm(false)}
+                  />
                 </>
               )}
             </>
@@ -320,3 +383,10 @@ export default function Rentals() {
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  list: { gap: 16 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: '2%' },
+  cell: { borderBottomWidth: StyleSheet.hairlineWidth, justifyContent: 'center', paddingVertical: 24 },
+  symbol: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center', borderRadius: 16 },
+});
