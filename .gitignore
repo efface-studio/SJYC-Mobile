@@ -9,3 +9,6 @@ dist/
 !.env.example
 
 .sjyc-build/
+
+# Google Play 제출용 서비스 계정 키 — 절대 커밋하지 않는다
+google-play-service-account.json
