@@ -32,6 +32,9 @@ test('예약 시작 10분, 입실, 종료 경계에서 목록과 상세가 같�
   const at = Date.parse('2026-12-21T23:10:00+09:00');
   assert.equal(reservationPhase(r, at - 1), 'reserved');
   assert.equal(reservationPhase(r, at), 'unclaimed');
+  const released = { ...r, status: 'cancelled', noShowAt: new Date(at).toISOString() };
+  assert.equal(reservationPhase(released, at), 'unclaimed');
+  assert.equal(reservationPhase({ ...released, noShowAt: null }, at), 'cancelled');
   const current = { ...r, checkedInAt: new Date(at - 1).toISOString() };
   assert.equal(reservationPhase(current, at), 'inUse');
   assert.equal(reservationPhase(current, Date.parse('2026-12-22T00:00:00+09:00')), 'checkedOut');

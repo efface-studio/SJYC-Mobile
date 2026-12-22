@@ -1895,7 +1895,11 @@ export const mockClient: ApiClient = {
         respond((db) => {
           requirePermission(db, 'space.manage');
           const list = db.reservations
-            .filter((r) => !q.status || r.status === q.status || reservationPhase(r) === q.status)
+            .filter(
+              (r) =>
+                !q.status ||
+                (q.status === 'approved' ? r.status === q.status : reservationPhase(r) === q.status),
+            )
             .filter((r) => !q.spaceId || r.spaceId === q.spaceId)
             .filter((r) => !q.date || r.date === q.date)
             .filter((r) => matches(`${r.applicantName} ${r.spaceName} ${r.purpose}`, q.q))
@@ -1915,7 +1919,7 @@ export const mockClient: ApiClient = {
         respond((db) => {
           const actor = requirePermission(db, 'space.manage');
           const r = findOr404(db.reservations, id);
-          if (r.status !== 'approved' || r.checkedOutAt || !!r.checkedInAt !== (action === 'checkout'))
+          if (reservationPhase(r) !== (action === 'checkout' ? 'inUse' : 'reserved'))
             throw new ApiError('CONFLICT', '이미 처리된 예약입니다.');
           if (!reason.trim()) throw new ApiError('VALIDATION', '처리 사유를 입력해 주세요.');
           if (action === 'cancel') r.status = 'cancelled';
