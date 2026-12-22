@@ -6,10 +6,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { api, errorMessage } from '@/api';
 
 import { useSignupPhone } from '@/features/auth/use-signup-phone';
-import { Button, Gutter, LoadingState, Screen, TextField, Txt, space } from '~/ds';
+import { Button, Gutter, LoadingState, Screen, TextField, Txt, space, useTheme } from '~/ds';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '~/shared/icon';
-import { useTheme } from '~/ds';
 import { CodeInput, useReducedMotion } from '~/shared/code-input';
 export default function VerifyPhone() {
   const reduce = useReducedMotion();
@@ -28,11 +27,12 @@ export default function VerifyPhone() {
   const t = useTheme();
   if (done) {
     const signedIn = f.verify.data?.signedIn;
+    const pending = f.verify.data?.pendingApproval;
     return (
       <SafeAreaView edges={['left', 'right', 'bottom']} style={[styles.page, { backgroundColor: t.bg }]}>
         <Stack.Screen
           options={{
-            title: '회원가입 성공',
+            title: pending ? '가입 승인 대기' : '회원가입 성공',
             headerTransparent: false,
             headerLargeTitle: false,
             headerBackVisible: false,
@@ -44,13 +44,23 @@ export default function VerifyPhone() {
             <Icon ios="checkmark.circle.fill" android="check_circle" size={64} color={t.action} />
           </View>
           <Txt variant="display" accessibilityRole="header" style={styles.headline}>
-            가입을 완료했어요
+            {pending ? '법정대리인 확인 대기' : '가입을 완료했어요'}
           </Txt>
+          {pending && (
+            <Txt variant="body">
+              센터에 법정대리인 동의 증빙을 제출해 주세요. 확인 후 회원번호가 발급되고 로그인할 수 있습니다.
+            </Txt>
+          )}
+          {!!f.verify.data?.memberNo && <Txt variant="title2">회원번호 {f.verify.data.memberNo}</Txt>}
         </ScrollView>
         <Gutter style={styles.footer}>
           <Button
-            label={signedIn ? '계속하기' : '로그인하기'}
+            label={pending ? '홈으로' : signedIn ? '계속하기' : '로그인하기'}
             onPress={async () => {
+              if (pending) {
+                router.replace('/home');
+                return;
+              }
               if (signedIn) {
                 const session = await api.auth.me();
                 if (session) confirmSession(cache, session);

@@ -118,11 +118,6 @@ export default function AboutScreen() {
 
       <SectionHeader title="공식 채널" />
       <Rows>
-        <ListRow
-          title="센터 소식·갤러리"
-          subtitle="공식 채널의 사진과 영상 모아 보기"
-          onPress={() => openScreen('/gallery')}
-        />
         {OFFICIAL_CHANNELS.map((c) => (
           <ListRow key={c.key} title={c.label} numberOfLines={1} onPress={() => openExternal(c.url)} />
         ))}

@@ -114,6 +114,7 @@ function ProgramDetail({ p, category }: { p: Program; category?: string }) {
 
       <SectionHeader title="모집 정보" />
       <Gutter>
+        <InfoRow label="지점" value={p.branch ?? '중구청소년센터'} />
         <InfoRow label="대상" value={p.target} />
         <InfoRow label="장소" value={p.place} />
         <InfoRow label="운영 기간" value={formatPeriod(p.startsAt, p.endsAt)} />

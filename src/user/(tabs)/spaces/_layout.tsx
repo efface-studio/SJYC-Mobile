@@ -6,7 +6,7 @@ export default function SpacesStack() {
   const header = useHeaderOptions();
   return (
     <Stack screenOptions={header}>
-      <Stack.Screen name="index" options={{ title: '공간 예약' }} />
+      <Stack.Screen name="index" options={{ title: '시설 이용' }} />
     </Stack>
   );
 }

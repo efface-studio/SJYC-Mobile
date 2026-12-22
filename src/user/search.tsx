@@ -10,7 +10,7 @@ import {
 
 const menus: SearchItem[] = [
   { title: '프로그램 찾기', href: '/programs' },
-  { title: '공간 예약', href: '/spaces' },
+  { title: '시설 이용', href: '/spaces' },
   { title: '동아리 모집', href: '/clubs/recruitment' },
   { title: '공지사항', href: '/notices' },
   { title: '출석 체크', href: '/my/check-in' },
@@ -18,7 +18,6 @@ const menus: SearchItem[] = [
   { title: '내 출석 기록', href: '/my/attendance' },
   { title: '자주 묻는 질문 · 1:1 문의', href: '/qna' },
   { title: '센터 안내 · 오시는 길', href: '/about' },
-  { title: '센터 소식 · 갤러리', href: '/gallery' },
   { title: '내 정보', href: '/my/profile' },
   { title: '설정', href: '/my/settings' },
 ];

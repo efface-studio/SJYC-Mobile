@@ -5,12 +5,14 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { api, errorMessage, isApiError } from '@/api';
+import { readCompanions } from '@/domain/membership';
 import { parseValues, reservationSchema, type FieldErrors } from '@/domain/schemas';
 import {
   RESERVATION_HOURS,
   RESERVATION_MAX_DAYS_AHEAD,
   RESERVATION_MAX_HOURS,
   addDays,
+  firstReservableDate,
   weekdayOf,
 } from '@/domain/space';
 import type { Session, Space, TimeSlot } from '@/domain/types';
@@ -34,16 +36,17 @@ import {
   space,
   useTheme,
 } from '~/ds';
-import { notify } from '~/shared/dialogs';
+import { confirm, notify } from '~/shared/dialogs';
 import { Callout, Hero, QueryScreen } from '~/user-kit';
 
 const WEEKDAY = ['일', '월', '화', '수', '목', '금', '토'];
 
-/** 내일부터 예약 가능 요일만 */
+/** 오늘 남은 시간부터 예약 가능한 요일만 표시한다. */
 function reservableDates(): string[] {
   const today = todayKst();
-  return Array.from({ length: RESERVATION_MAX_DAYS_AHEAD }, (_, i) => addDays(today, i + 1)).filter(
-    (d) => RESERVATION_HOURS[weekdayOf(d)],
+  const first = firstReservableDate(today);
+  return Array.from({ length: RESERVATION_MAX_DAYS_AHEAD + 1 }, (_, i) => addDays(today, i)).filter(
+    (d) => d >= first && RESERVATION_HOURS[weekdayOf(d)],
   );
 }
 
@@ -53,12 +56,11 @@ interface Range {
 }
 
 /** 웹과 같은 규칙: 탭 한 번 = 시작, 뒤쪽 칸을 탭 = 끝. 중간에 예약된 칸이 있거나 최대 시간을 넘으면 새로 시작 */
-function nextRange(slots: TimeSlot[], current: Range | null, i: number): Range | null {
+function nextRange(slots: TimeSlot[], current: Range | null, i: number, maxHours: number): Range | null {
   if (current && current.start === i && current.end === i) return null;
   if (!current || current.start !== current.end || i < current.start) return { start: i, end: i };
   const span = slots.slice(current.start, i + 1);
-  if (span.every((s) => s.available) && span.length <= RESERVATION_MAX_HOURS)
-    return { start: current.start, end: i };
+  if (span.every((s) => s.available) && span.length <= maxHours) return { start: current.start, end: i };
   return { start: i, end: i };
 }
 
@@ -100,10 +102,12 @@ function DateStrip({
 }
 
 function SlotGrid({
+  maxHours,
   slots,
   range,
   onChange,
 }: {
+  maxHours: number;
   slots: TimeSlot[];
   range: Range | null;
   onChange: (r: Range | null) => void;
@@ -118,10 +122,10 @@ function SlotGrid({
         return (
           <View key={s.start} style={styles.cell}>
             <Tap
-              onPress={s.available ? () => onChange(nextRange(slots, range, i)) : undefined}
+              onPress={s.available ? () => onChange(nextRange(slots, range, i, maxHours)) : undefined}
               disabled={!s.available}
               rounded={radius.md}
-              accessibilityLabel={`${s.start}부터 ${s.end}까지 ${s.available ? (selected ? '선택됨' : '예약 가능') : '예약됨'}`}
+              accessibilityLabel={`${s.start}부터 ${s.end}까지 ${s.available ? (selected ? '선택됨' : '예약 가능') : '이용 불가'}`}
               style={[styles.slot, { backgroundColor: bg, borderColor: border }]}
             >
               <Txt
@@ -145,7 +149,10 @@ function ReservationForm({ space: sp, session }: { space: Space; session: Sessio
   const dates = useMemo(reservableDates, []);
   const [date, setDate] = useState(dates[0] ?? '');
   const [range, setRange] = useState<Range | null>(null);
-  const [headcount, setHeadcount] = useState('');
+  const [companions, setCompanions] = useState('');
+  const companionNos = readCompanions(companions);
+  const headcount = 1 + companionNos.length;
+  const maxHours = sp.maxHours ?? RESERVATION_MAX_HOURS;
   const [phone, setPhone] = useState(session.user.phone ?? '');
   const [purpose, setPurpose] = useState('');
   const [agree, setAgree] = useState(false);
@@ -155,16 +162,29 @@ function ReservationForm({ space: sp, session }: { space: Space; session: Sessio
     queryKey: ['space-availability', sp.id, date],
     queryFn: () => api.spaces.availability(sp.id, date),
     enabled: !!date,
+    refetchInterval: 60_000,
   });
   const startTime = range ? slots.data?.[range.start]?.start : undefined;
   const endTime = range ? slots.data?.[range.end]?.end : undefined;
 
   const reserve = useMutation({
     mutationFn: (input: Parameters<typeof api.spaces.reserve>[1]) => api.spaces.reserve(sp.id, input),
-    onSuccess: () => {
+    onSuccess: (saved) => {
       void qc.invalidateQueries({ queryKey: ['my-reservations'] });
       void qc.invalidateQueries({ queryKey: ['space-availability', sp.id] });
-      notify('예약 신청을 보냈습니다', '담당자 확인 후 확정되며, MY 탭에서 상태를 확인할 수 있습니다.');
+      notify(
+        '예약을 확정했습니다',
+        sp.name +
+          ' · ' +
+          saved.date +
+          ' ' +
+          saved.startTime +
+          '–' +
+          saved.endTime +
+          ' · ' +
+          saved.headcount +
+          '명\n시작 10분 안에 키오스크에서 입실해 주세요. 내역과 취소는 MY에서 확인할 수 있습니다.',
+      );
       router.back();
     },
     onError: (e) => {
@@ -177,13 +197,14 @@ function ReservationForm({ space: sp, session }: { space: Space; session: Sessio
     },
   });
 
-  const submit = () => {
+  const submit = async () => {
     if (reserve.isPending) return;
     const parsed = parseValues(reservationSchema, {
       date,
       startTime: startTime ?? '',
       endTime: endTime ?? '',
       headcount,
+      companionNos,
       phone,
       purpose,
       agreePrivacy: agree ? 'on' : undefined,
@@ -192,8 +213,24 @@ function ReservationForm({ space: sp, session }: { space: Space; session: Sessio
       setErrors(parsed.errors);
       return;
     }
+    if (companionNos.includes(session.user.memberNo ?? ''))
+      return setErrors({ companionNos: '대표자는 이미 포함되어 있습니다.' });
     setErrors({});
-    reserve.mutate(parsed.data);
+    const proceed = await confirm({
+      title: '예약 내용 확인',
+      message: [
+        (sp.branch ?? '중구청소년센터') + ' · ' + sp.name,
+        date + ' ' + startTime + '–' + endTime,
+        session.user.name + ' · 총 ' + headcount + '명',
+        companionNos.length ? '동반자 ' + companionNos.join(', ') : '',
+        '개인정보 수집·이용 동의 완료',
+        '예약 즉시 확정되며 방문 시 키오스크 입실이 필요합니다.',
+      ]
+        .filter(Boolean)
+        .join('\n'),
+      confirmLabel: '예약 확정',
+    });
+    if (proceed) reserve.mutate(parsed.data);
   };
 
   const timeError = errors.startTime ?? errors.endTime ?? errors.date;
@@ -205,7 +242,7 @@ function ReservationForm({ space: sp, session }: { space: Space; session: Sessio
       footer={
         <StickyFooter>
           <Button
-            label={summary ? `예약 신청 · ${startTime}–${endTime}` : '예약 신청'}
+            label={summary ? `예약 확인 · ${startTime}–${endTime}` : '예약 내용 확인'}
             onPress={submit}
             loading={reserve.isPending}
           />
@@ -232,7 +269,7 @@ function ReservationForm({ space: sp, session }: { space: Space; session: Sessio
       <SectionHeader title="시간 선택" />
       <Gutter style={{ paddingBottom: space.sm }}>
         <Txt variant="caption" color="textTertiary">
-          시작 시간을 누른 뒤 끝 시간을 누르세요. (1시간 단위, 최대 {RESERVATION_MAX_HOURS}시간)
+          시작 시간을 누른 뒤 끝 시간을 누르세요. (1시간 단위, 최대 {maxHours}시간)
         </Txt>
       </Gutter>
       <QueryBoundary
@@ -240,7 +277,7 @@ function ReservationForm({ space: sp, session }: { space: Space; session: Sessio
         isEmpty={(d) => d.length === 0}
         empty={{ title: '선택한 날짜는 예약할 수 없는 날입니다' }}
       >
-        {(data) => <SlotGrid slots={data} range={range} onChange={setRange} />}
+        {(data) => <SlotGrid maxHours={maxHours} slots={data} range={range} onChange={setRange} />}
       </QueryBoundary>
       <Gutter style={{ paddingTop: space.sm, gap: 4 }}>
         <Txt variant="bodyStrong" color={summary ? 'action' : 'textTertiary'}>
@@ -255,15 +292,21 @@ function ReservationForm({ space: sp, session }: { space: Space; session: Sessio
 
       <Divider />
       <FormSection title="예약 정보">
+        <Txt variant="bodyStrong">
+          대표자 {session.user.name} · 총 {headcount}명
+        </Txt>
         <TextField
-          label="이용 인원"
-          value={headcount}
-          onChangeText={setHeadcount}
-          placeholder="인원 수"
-          keyboardType="number-pad"
-          hint={`최대 ${sp.capacity}명`}
-          error={errors.headcount}
+          label="동반자 회원번호"
+          value={companions}
+          onChangeText={setCompanions}
+          autoComplete="off"
+          autoCorrect={false}
+          hint="8자리 회원번호를 쉼표나 공백으로 구분해 주세요. 혼자면 비워 두세요."
+          error={errors.companionNos || errors.headcount}
         />
+        {headcount > sp.capacity && (
+          <Callout tone="warning">권장 수용인원 {sp.capacity}명을 초과했습니다.</Callout>
+        )}
         <TextField
           label="연락처"
           value={phone}
@@ -300,12 +343,12 @@ function SpaceHero({ s }: { s: Space }) {
       <Gutter style={{ paddingTop: space.sm }}>
         <SpacePhoto space={s} />
       </Gutter>
-      <Hero eyebrow={s.floor} title={s.name}>
+      <Hero eyebrow={[s.branch ?? '중구청소년센터', s.floor].join(' · ')} title={s.name}>
         <Txt variant="body" color="textSecondary">
           {s.description}
         </Txt>
         <Txt variant="caption" color="textTertiary">
-          최대 {s.capacity}명 · 1시간 단위, 최대 {RESERVATION_MAX_HOURS}시간 · 담당자 확인 후 확정
+          권장 {s.capacity}명 · 1시간 단위, 최대 {s.maxHours ?? RESERVATION_MAX_HOURS}시간 · 즉시 확정
         </Txt>
       </Hero>
     </>
@@ -314,13 +357,34 @@ function SpaceHero({ s }: { s: Space }) {
 
 function SpaceDetail({ s }: { s: Space }) {
   const { data: session } = useSession();
-  if (s.reservable && session) return <ReservationForm space={s} session={session} />;
+  if (
+    s.reservable &&
+    session?.user.memberNo &&
+    session.user.birthDate &&
+    session.user.sex &&
+    session.user.residence &&
+    !session.user.pendingApproval
+  )
+    return <ReservationForm space={s} session={session} />;
   return (
     <Screen
       footer={
         s.reservable ? (
           <StickyFooter>
-            <Button label="로그인하고 예약 신청하기" onPress={() => openScreen('/login')} />
+            <Button
+              label={session ? '시설 이용자 정보 등록' : '로그인하고 예약하기'}
+              onPress={async () => {
+                if (session) return openScreen('/my/profile');
+                const login = await confirm({
+                  title: '회원 확인',
+                  message:
+                    '가입을 완료한 회원만 예약할 수 있습니다. 만 14세 미만이라면 센터의 승인 후 이용해 주세요.',
+                  confirmLabel: '로그인',
+                  cancelLabel: '닫기',
+                });
+                if (login) openScreen('/login');
+              }}
+            />
           </StickyFooter>
         ) : undefined
       }
@@ -328,7 +392,12 @@ function SpaceDetail({ s }: { s: Space }) {
       <SpaceHero s={s} />
       <Gutter>
         {s.reservable ? (
-          <Callout>예약 신청은 로그인 후 이용할 수 있습니다.</Callout>
+          <>
+            <Callout>시설 이용은 회원번호를 발급받은 뒤 가능합니다.</Callout>
+            {!session && (
+              <Button label="회원가입" variant="secondary" onPress={() => openScreen('/signup')} />
+            )}
+          </>
         ) : (
           <Callout tone="warning" title="현재 예약을 받지 않는 공간입니다">
             시설 점검 등으로 예약이 중지되었습니다. 자세한 내용은 공지사항을 확인해 주세요.

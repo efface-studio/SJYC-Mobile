@@ -4,6 +4,9 @@ import { useState } from 'react';
 import { api, errorMessage } from '@/api';
 import type { SocialDraft } from '@/domain/social-profile';
 import { Button, Gutter, LoadingState, Screen, SwitchRow, TextField, Txt, space } from '~/ds';
+import { MemberFields, useMemberFields } from '~/shared/member-fields';
+import { memberProfileSchema } from '@/domain/membership';
+import { parseValues, type FieldErrors } from '@/domain/schemas';
 import { BirthDateField } from '~/shared/birth-date-field';
 import { openScreen } from '~/shared/navigation';
 
@@ -11,7 +14,9 @@ function Fields({ draft }: { draft: SocialDraft }) {
   const [name, setName] = useState(draft.name),
     [email, setEmail] = useState(draft.email),
     [phone, setPhone] = useState(draft.phone),
-    [date, setDate] = useState(draft.birthDate);
+    [date, setDate] = useState('');
+  const form = useMemberFields();
+  const [errors, setErrors] = useState<FieldErrors>({});
   const [terms, setTerms] = useState(false),
     [privacy, setPrivacy] = useState(false),
     [marketing, setMarketing] = useState(false);
@@ -23,9 +28,9 @@ function Fields({ draft }: { draft: SocialDraft }) {
   return (
     <Gutter style={{ paddingVertical: space.xl, gap: space.lg }}>
       <Txt variant="body" color="textSecondary">
-        가져온 정보는 수정할 수 있습니다. 비어 있는 항목을 입력해 주세요.
+        실제 이용자 정보를 확인하고 생년월일을 직접 입력해 주세요.
       </Txt>
-      <TextField label="이름" autoComplete="name" value={name} onChangeText={setName} />
+      <TextField label="실제 이용자 이름" autoComplete="name" value={name} onChangeText={setName} />
       <TextField
         label="휴대전화 (필수)"
         keyboardType="phone-pad"
@@ -33,7 +38,8 @@ function Fields({ draft }: { draft: SocialDraft }) {
         value={phone}
         onChangeText={setPhone}
       />
-      <BirthDateField value={date} onChange={setDate} />
+      <BirthDateField value={date} onChange={setDate} error={errors.birthDate} />
+      <MemberFields birth={date} form={form} errors={errors} />
       <TextField
         label="이메일"
         keyboardType="email-address"
@@ -68,17 +74,20 @@ function Fields({ draft }: { draft: SocialDraft }) {
           !address ||
           (draft.needsConsent && !(privacy && terms))
         }
-        onPress={() =>
+        onPress={() => {
+          const parsed = parseValues(memberProfileSchema, { ...form.inputs, birthDate: date });
+          if (!parsed.ok) return setErrors(parsed.errors);
+          setErrors({});
           save.mutate({
+            ...parsed.data,
             name,
             email: address,
             phone,
-            birthDate: date,
             agreeTerms: terms,
             agreePrivacy: privacy,
             agreeMarketing: marketing,
-          })
-        }
+          });
+        }}
       />
     </Gutter>
   );

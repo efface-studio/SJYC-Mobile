@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { api } from '@/api';
+import { calendarQuery } from '@/api/calendar';
 import { RECRUIT_STATUS } from '@/domain/labels';
 import type { Program } from '@/domain/types';
 import { monthGrid, programsOn, shiftMonth } from '@/lib/calendar';
@@ -16,6 +16,7 @@ import {
   QueryBoundary,
   Screen,
   SectionHeader,
+  SelectField,
   Tap,
   Txt,
   radius,
@@ -45,6 +46,7 @@ function Agenda({ title, items, empty }: { title: string; items: Program[]; empt
             return (
               <ListRow
                 key={p.id}
+                meta={p.branch ?? '중구청소년센터'}
                 title={p.title}
                 subtitle={`${p.target} · ${formatPeriod(p.startsAt, p.endsAt)}`}
                 trailing={<Badge text={s.text} tone={s.tone} />}
@@ -63,11 +65,10 @@ export default function ProgramCalendarScreen() {
   const today = todayKst();
   const [month, setMonth] = useState(today.slice(0, 7));
   const [selected, setSelected] = useState(today);
-  const programs = useQuery({
-    queryKey: ['programs', { pageSize: 100 }],
-    queryFn: () => api.programs.list({ pageSize: 100 }),
-  });
-  const all = programs.data?.items ?? [];
+  const [branch, setBranch] = useState('');
+  const programs = useQuery(calendarQuery(month));
+  const branches = [...new Set(programs.data?.map((p) => p.branch ?? '중구청소년센터'))];
+  const all = (programs.data ?? []).filter((p) => !branch || (p.branch ?? '중구청소년센터') === branch);
 
   const go = (n: number) => {
     const m = shiftMonth(month, n);
@@ -78,6 +79,20 @@ export default function ProgramCalendarScreen() {
 
   return (
     <Screen onRefresh={() => programs.refetch()}>
+      <Gutter>
+        <SelectField
+          label="지점"
+          value={branch}
+          onChange={setBranch}
+          options={[
+            { value: '', label: '전체 지점' },
+            ...[...new Set([...branches, ...(branch ? [branch] : [])])].map((value) => ({
+              value,
+              label: value,
+            })),
+          ]}
+        />
+      </Gutter>
       <View style={styles.monthBar}>
         <Tap
           onPress={() => go(-1)}

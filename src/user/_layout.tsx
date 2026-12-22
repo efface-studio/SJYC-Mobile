@@ -63,7 +63,7 @@ function UserNavigator({ready}:{ready:boolean}) {
         <Stack.Screen name="my/devices" options={{ title: '로그인 기기' }} />
         <Stack.Screen name="my/notification-settings" options={{ title: '알림 설정' }} />
         <Stack.Screen name="notifications" options={{ title: '알림' }} />
-        <Stack.Screen name="gallery" options={{ title: '센터 소식' }} />
+        <Stack.Screen name="gallery" options={{ headerShown: false }} />
         <Stack.Screen
           name="programs/apply/[id]"
           options={{ presentation: 'modal', title: '프로그램 신청' }}

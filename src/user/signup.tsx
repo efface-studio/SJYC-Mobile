@@ -6,6 +6,7 @@ import { StyleSheet, View, type TextInput } from 'react-native';
 import { api, errorMessage, isApiError } from '@/api';
 import { birthDateError, confirmFeedback } from '@/domain/signup-feedback';
 import { todayKst } from '@/lib/format';
+import { MemberFields, useMemberFields } from '~/shared/member-fields';
 import { BirthDateField } from '~/shared/birth-date-field';
 import { SignupPasswordRules } from '~/shared/signup-password-rules';
 import { SignupEmailField } from '~/shared/signup-email-field';
@@ -26,6 +27,7 @@ import { ModalGuard } from '~/user-kit';
 
 export default function SignupScreen() {
   const [v, setV] = useState({ name: '', email: '', password: '', passwordConfirm: '', birthDate: '', phone: '' });
+  const form = useMemberFields();
   const [terms, setTerms] = useState(false);
   const [privacy, setPrivacy] = useState(false);
   const [marketing, setMarketing] = useState(false);
@@ -44,7 +46,12 @@ export default function SignupScreen() {
     }));
   };
   const all = terms && privacy && marketing;
-  const dirty = Object.values(v).some(Boolean) || terms || privacy || marketing;
+  const dirty =
+    Object.values(v).some(Boolean) ||
+    Object.values(form.inputs).some(Boolean) ||
+    terms ||
+    privacy ||
+    marketing;
 
   const signup = useMutation({
     mutationFn: api.auth.signup,
@@ -60,6 +67,7 @@ export default function SignupScreen() {
     const dateError = birthDateError(v.birthDate, todayKst());
     const parsed = parseValues(signupSchema, {
       ...v,
+      ...form.inputs,
       birthYear: v.birthDate.slice(0, 4),
       agreeTerms: terms ? 'on' : undefined,
       agreePrivacy: privacy ? 'on' : undefined,
@@ -88,13 +96,13 @@ export default function SignupScreen() {
             몇 가지 정보만 입력해 주세요
           </Txt>
           <Txt variant="caption" color="textTertiary">
-            휴대전화 인증을 마치면 프로그램 신청과 공간 예약을 이용할 수 있습니다.
+            센터를 이용할 본인의 정보를 입력해 주세요. 휴대전화가 없다면 현장 키오스크에서 가입할 수 있습니다.
           </Txt>
         </Gutter>
 
         <FormSection title="계정 정보">
           <TextField
-            label="이름"
+            label="실제 이용자 이름"
             value={v.name}
             onChangeText={set('name')}
             placeholder="이름"
@@ -137,7 +145,12 @@ export default function SignupScreen() {
             hint={match === '일치합니다.' ? match : undefined}
             error={errors.passwordConfirm || (match !== '일치합니다.' ? match : undefined)}
           />
-          <BirthDateField value={v.birthDate} onChange={set('birthDate')} error={errors.birthYear} />
+          <BirthDateField
+            value={v.birthDate}
+            onChange={set('birthDate')}
+            error={errors.birthYear || errors.birthDate}
+          />
+          <MemberFields birth={v.birthDate} form={form} errors={errors} />
           <TextField
             label="휴대전화 (필수)"
             value={v.phone}
