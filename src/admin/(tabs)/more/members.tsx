@@ -3,7 +3,7 @@ import { openScreen } from '~/shared/navigation';
 import { Stack } from 'expo-router';
 import { useState } from 'react';
 import { api } from '@/api';
-import { USER_STATUS } from '@/domain/labels';
+import { MEMBER_FILTERS, memberState } from '@/domain/labels';
 import { ROLE_LABEL } from '@/domain/permissions';
 import { formatDate } from '@/lib/format';
 import { FilterChip, NoPermission, PagedList, StatusBadge, searchBar, useCan } from '~/admin-kit/components';
@@ -14,7 +14,7 @@ const SORTS = sortOptions('이름순', '최근 가입순', '오래된 가입순'
 
 export default function Members() {
   const allowed = useCan()('member.read');
-  const [status, setStatus, statusOpts] = useStatusParam(USER_STATUS, '');
+  const [status, setStatus, statusOpts] = useStatusParam<keyof typeof MEMBER_FILTERS>(MEMBER_FILTERS, '');
   const [q, setQ] = useLiveSearch();
   const [sort, setSort] = useState<Sort>('newest');
   const filters = { q: q || undefined, status: status || undefined, sort };
@@ -36,7 +36,7 @@ export default function Members() {
   return (
     <>
       <Stack.Screen
-        options={{ title: '회원', headerSearchBarOptions: searchBar('이름 또는 이메일', setQ) }}
+        options={{ title: '회원', headerSearchBarOptions: searchBar('이름, 이메일, 회원번호', setQ) }}
       />
       <PagedList
         paged={paged}
@@ -47,8 +47,12 @@ export default function Members() {
           <ListRow
             meta={`${u.roles.map((r) => ROLE_LABEL[r]).join(', ')} · ${formatDate(u.createdAt)} 가입`}
             title={u.name}
-            subtitle={u.email}
-            trailing={<StatusBadge {...USER_STATUS[u.status]} />}
+            subtitle={
+              u.pendingApproval
+                ? '법정대리인 확인 대기'
+                : [u.memberNo, u.email].filter(Boolean).join(' · ') || '회원정보 등록 필요'
+            }
+            trailing={<StatusBadge {...MEMBER_FILTERS[memberState(u)]} />}
             onPress={() => openScreen({ pathname: '/more/member/[id]', params: { id: u.id } })}
           />
         )}

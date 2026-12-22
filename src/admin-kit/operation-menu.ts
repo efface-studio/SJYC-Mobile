@@ -39,8 +39,15 @@ const GROUPS: { group: string; items: Menu[] }[] = [
       {
         title: '공간 설정',
         icon: { ios: 'door.left.hand.open', android: 'meeting_room' },
-        subtitle: '예약 접수 · 수용 인원',
+        subtitle: '지점 · 최대 이용시간 · 이용불가 일정',
         href: '/more/spaces',
+        permission: 'space.manage',
+      },
+      {
+        title: '시설 이용 실적',
+        icon: { ios: 'doc.text', android: 'description' },
+        subtitle: '방문 기록 · 정정 · 보고서 저장',
+        href: '/usage',
         permission: 'space.manage',
       },
     ],
@@ -88,6 +95,13 @@ const GROUPS: { group: string; items: Menu[] }[] = [
   {
     group: '회원',
     items: [
+      {
+        title: '가입 승인',
+        icon: { ios: 'person.badge.plus', android: 'person_add' },
+        subtitle: '만 14세 미만 법정대리인 동의 확인',
+        href: '/more/approvals',
+        permission: 'member.manage',
+      },
       {
         title: '회원',
         icon: { ios: 'person.crop.circle', android: 'account_circle' },

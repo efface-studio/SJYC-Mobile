@@ -2,7 +2,7 @@ import { openScreen } from '~/shared/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { api } from '@/api';
-import { NoPermission, Rows, StatusBadge, useCan } from '~/admin-kit/components';
+import { HeaderButton, NoPermission, Rows, StatusBadge, useCan } from '~/admin-kit/components';
 import { ListRow, QueryBoundary, Screen } from '~/ds';
 
 /** 공간 설정 목록 (웹 공간 예약 › 공간 설정) — 행을 누르면 공간별 설정 화면 */
@@ -16,7 +16,19 @@ export default function Spaces() {
 
   return (
     <>
-      <Stack.Screen options={{ title: '공간 설정' }} />
+      <Stack.Screen
+        options={{
+          title: '공간 설정',
+          headerRight: allowed
+            ? () => (
+                <HeaderButton
+                  label="등록"
+                  onPress={() => openScreen({ pathname: '/more/space/[id]', params: { id: 'new' } })}
+                />
+              )
+            : undefined,
+        }}
+      />
       {allowed ? (
         <Screen onRefresh={() => spaces.refetch()}>
           <QueryBoundary
@@ -30,9 +42,9 @@ export default function Spaces() {
                 rowKey={(s) => s.id}
                 render={(s) => (
                   <ListRow
-                    meta={s.floor}
+                    meta={[s.branch, s.category, s.floor].filter(Boolean).join(' · ')}
                     title={s.name}
-                    subtitle={`수용 ${s.capacity}명`}
+                    subtitle={'권장 ' + s.capacity + '명 · 최대 ' + (s.maxHours ?? 3) + '시간'}
                     trailing={
                       <StatusBadge
                         {...(s.reservable
