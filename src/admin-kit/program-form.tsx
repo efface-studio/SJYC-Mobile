@@ -45,6 +45,7 @@ export function ProgramForm({
     staleTime: 5 * 60_000,
   });
   const [text, setText] = useState({
+    branch: initial?.branch ?? '중구청소년센터',
     title: initial?.title ?? '',
     summary: initial?.summary ?? '',
     target: initial?.target ?? '',
@@ -92,6 +93,13 @@ export function ProgramForm({
     >
       {header}
       <FormSection title="기본 정보">
+        <TextField
+          label="지점"
+          value={text.branch}
+          onChangeText={field('branch')}
+          maxLength={60}
+          error={shown.branch}
+        />
         <TextField
           label="프로그램명"
           value={text.title}

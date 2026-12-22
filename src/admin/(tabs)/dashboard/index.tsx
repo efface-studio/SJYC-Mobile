@@ -48,11 +48,6 @@ const PENDING: { key: CountKey; title: string; link: Link }[] = [
     },
   },
   {
-    key: 'reservationsPending',
-    title: '공간 예약 확정',
-    link: { href: { pathname: '/reservations', params: { status: 'pending' } }, permission: 'space.manage' },
-  },
-  {
     key: 'clubApplicationsPending',
     title: '동아리 가입 검토',
     link: {
@@ -68,6 +63,15 @@ const PENDING: { key: CountKey; title: string; link: Link }[] = [
 ];
 
 const KPIS: { key: CountKey; label: (days: number) => string; unit: string; link: Link }[] = [
+  {
+    key: 'reservationsToday',
+    label: () => '오늘 시설 이용',
+    unit: '건',
+    link: {
+      href: { pathname: '/reservations', params: { status: 'approved', day: 'today' } },
+      permission: 'space.manage',
+    },
+  },
   {
     key: 'applicationsInPeriod',
     label: (days) => `최근 ${days}일 신청`,

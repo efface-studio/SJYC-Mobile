@@ -1,12 +1,15 @@
-import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useQuery, useMutation } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
-import { api, ApiError, DEFAULT_MESSAGE } from '@/api';
-import { RESERVATION_STATUS } from '@/domain/labels';
+import { api, ApiError, DEFAULT_MESSAGE, errorMessage } from '@/api';
+import { RESERVATION_PHASE } from '@/domain/labels';
+import { reservationPhase } from '@/domain/space';
 import type { SpaceReservation } from '@/domain/types';
 import { formatDateTime } from '@/lib/format';
-import { ButtonPair, DetailHeader, NoPermission, TextBlock, useCan } from '~/admin-kit/components';
-import { useDecision } from '~/admin-kit/decision';
-import { Button, Gutter, InfoRow, QueryBoundary, Screen, SectionHeader, StickyFooter } from '~/ds';
+import { DetailHeader, NoPermission, TextBlock, useCan } from '~/admin-kit/components';
+import { useInvalidateAdmin } from '~/admin-kit/queries';
+import { confirm, notify } from '~/shared/dialogs';
+import { Button, Gutter, InfoRow, QueryBoundary, Screen, SectionHeader, TextField, FormSection } from '~/ds';
 
 /** ponytail: 예약 단건 조회 API 가 없어 목록에서 찾는다 — admin.spaces.reservation(id) 가 생기면 교체 */
 async function findReservation(id: string, spaceId?: string, date?: string) {
@@ -36,60 +39,74 @@ export default function ReservationDetail() {
 }
 
 function ReservationView({ r }: { r: SpaceReservation }) {
-  const decision = useDecision('reservation');
-  const when = `${r.date} ${r.startTime}~${r.endTime}`;
+  const [reason, setReason] = useState('');
+  const invalidate = useInvalidateAdmin();
+  const phase = reservationPhase(r);
+  const active = phase === 'reserved' || phase === 'inUse';
+  const action = r.checkedInAt ? '퇴실 처리' : '예약 취소';
+  const mutation = useMutation({
+    mutationFn: () =>
+      api.admin.spaces.changeStatus(r.id, r.checkedInAt ? 'checkout' : 'cancel', reason.trim()),
+    onSuccess: async () => {
+      setReason('');
+      await invalidate();
+    },
+    onError: (e) => notify('처리하지 못했습니다', errorMessage(e)),
+  });
+  const when = r.date + ' ' + r.startTime + '~' + r.endTime;
   return (
-    // 입력칸 없음 — 반려 사유 입력 알림의 키보드에 스크롤 인셋이 반응하지 않게 한다
-    <Screen
-      keyboardInsets={false}
-      footer={
-        r.status === 'pending' ? (
-          <StickyFooter>
-            <ButtonPair
-              left={
-                <Button
-                  label="반려"
-                  variant="danger"
-                  disabled={decision.busy}
-                  onPress={() => void decision.reject([r.id])}
-                />
-              }
-              right={
-                <Button
-                  label="확정"
-                  loading={decision.busy}
-                  onPress={() =>
-                    void decision.approve(
-                      [r.id],
-                      `${r.applicantName} · ${r.spaceName} ${r.date} ${r.startTime}`,
-                    )
-                  }
-                />
-              }
-            />
-          </StickyFooter>
-        ) : undefined
-      }
-    >
+    <Screen>
       <DetailHeader
-        meta="공간 예약"
+        meta={[r.branch, r.kioskUse && r.kioskUse !== 'reservation' ? '현장 이용' : '공간 예약']
+          .filter(Boolean)
+          .join(' · ')}
         title={r.spaceName}
         caption={when}
-        status={RESERVATION_STATUS[r.status]}
+        status={RESERVATION_PHASE[phase]}
       />
       <SectionHeader title="예약 정보" />
       <Gutter>
         <InfoRow label="이용 일시" value={when} />
-        <InfoRow label="이용 인원" value={`${r.headcount}명`} />
+        {r.checkedInAt && <InfoRow label="입실 일시" value={formatDateTime(r.checkedInAt)} />}
+        {r.checkedOutAt && <InfoRow label="퇴실 일시" value={formatDateTime(r.checkedOutAt)} />}
+        {r.checkedInAt && <InfoRow label="실제 인원" value={String(r.actualCount ?? r.headcount) + '명'} />}
+        <InfoRow label="신청 인원" value={`${r.headcount}명`} />
         <InfoRow label="신청자" value={r.applicantName} />
         <InfoRow label="연락처" value={r.phone} />
         <InfoRow label="신청 일시" value={formatDateTime(r.createdAt)} />
-        {r.reason ? <InfoRow label="반려 사유" value={r.reason} /> : null}
+        {r.reason ? <InfoRow label="처리 사유" value={r.reason} /> : null}
       </Gutter>
       <SectionHeader title="이용 목적" />
       <Gutter>
         <TextBlock>{r.purpose}</TextBlock>
       </Gutter>
+      {active && (
+        <FormSection title={action}>
+          <TextField
+            label="처리 사유"
+            value={reason}
+            onChangeText={setReason}
+            maxLength={150}
+            hint="신청자에게 안내됩니다."
+          />
+          <Button
+            label={action}
+            variant={r.checkedInAt ? 'primary' : 'danger'}
+            disabled={!reason.trim()}
+            loading={mutation.isPending}
+            onPress={async () => {
+              if (
+                await confirm({
+                  title: action + '하시겠어요?',
+                  message: r.spaceName + ' · ' + when + '\n' + reason.trim(),
+                  confirmLabel: action,
+                })
+              )
+                mutation.mutate();
+            }}
+          />
+        </FormSection>
+      )}
     </Screen>
   );
 }

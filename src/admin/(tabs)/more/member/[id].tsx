@@ -2,7 +2,7 @@ import { MemberCommands } from '~/admin-kit/member-commands';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { api, errorMessage } from '@/api';
-import { USER_STATUS } from '@/domain/labels';
+import { MEMBER_FILTERS, memberState, USER_STATUS } from '@/domain/labels';
 import { assignableRoles, canManageUser, primaryRole, ROLE_LABEL } from '@/domain/permissions';
 import type { Role, User, UserStatus } from '@/domain/types';
 import { useSession } from '@/features/auth/session';
@@ -85,14 +85,18 @@ function MemberView({ member: u, canManage }: { member: User; canManage: boolean
       <DetailHeader
         meta={u.roles.map((r) => ROLE_LABEL[r]).join(', ')}
         title={u.name}
-        caption={u.email}
-        status={USER_STATUS[u.status]}
+        caption={u.email || '키오스크 가입'}
+        status={MEMBER_FILTERS[memberState(u)]}
       />
       <SectionHeader title="기본 정보" />
       <Gutter>
+        <InfoRow
+          label="회원번호"
+          value={u.pendingApproval ? '법정대리인 확인 대기' : (u.memberNo ?? '미발급')}
+        />
         <InfoRow label="연락처" value={u.phone ?? '-'} />
         <InfoRow label="가입일" value={formatDate(u.createdAt)} />
-        <InfoRow label="이메일 인증" value={u.emailVerified ? '완료' : '미완료'} />
+        {!!u.email && <InfoRow label="이메일 인증" value={u.emailVerified ? '완료' : '미완료'} />}
       </Gutter>
       {manageable && <MemberCommands key={u.id} user={u} self={isMe} />}
       {manageable && !isMe ? (

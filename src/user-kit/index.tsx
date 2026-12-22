@@ -129,7 +129,7 @@ export function ProgramRow({ p, category, photo }: { p: Program; category: strin
           {p.title}
         </Txt>
         <Txt variant="caption" color="textTertiary" numberOfLines={1}>
-          {[category, p.target].filter(Boolean).join(' · ')}
+          {[p.branch ?? '중구청소년센터', category, p.target].filter(Boolean).join(' · ')}
         </Txt>
         <Txt variant="caption" color="textSecondary">
           {muted ? `정원 ${p.capacity}명` : `잔여 ${left}석 · 정원 ${p.capacity}명`}

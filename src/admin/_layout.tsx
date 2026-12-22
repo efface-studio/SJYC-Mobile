@@ -63,6 +63,8 @@ function Gate() {
         <Stack.Screen name="search/member/[id]" />
         <Stack.Screen name="search/club/[id]" />
         <Stack.Screen name="applications/[id]" options={{ title: '신청 상세' }} />
+        <Stack.Screen name="usage" options={{ title: '시설 이용 실적' }} />
+        <Stack.Screen name="usage-correction" options={{ title: '실적 정정' }} />
         <Stack.Screen name="reservations/[id]" options={{ title: '예약 상세' }} />
         <Stack.Screen name="inquiries/[id]" options={{ title: '문의 상세' }} />
         <Stack.Screen name="attendance/[id]" options={{ title: '출석부' }} />

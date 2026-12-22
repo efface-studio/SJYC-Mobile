@@ -7,7 +7,8 @@ import { StyleSheet, View } from 'react-native';
 import type { SFSymbol, AndroidSymbol } from 'expo-symbols';
 import { api, errorMessage } from '@/api';
 import { IS_MOCK } from '@/config/env';
-import { APPLICATION_STATUS, CLUB_APPLICATION_STATUS, POLICY_NAV, RESERVATION_STATUS } from '@/domain/labels';
+import { APPLICATION_STATUS, CLUB_APPLICATION_STATUS, POLICY_NAV, RESERVATION_PHASE } from '@/domain/labels';
+import { reservationPhase } from '@/domain/space';
 import type { SpaceReservation, User } from '@/domain/types';
 import { useLogout, useSession } from '@/features/auth/session';
 import { formatDate, formatShortDate } from '@/lib/format';
@@ -79,12 +80,6 @@ function InfoSections() {
           onPress={() => openScreen('/notices')}
         />
         <LinkRow
-          title="센터 소식·갤러리"
-          ios="photo.on.rectangle"
-          android="photo_library"
-          onPress={() => openScreen('/gallery')}
-        />
-        <LinkRow
           title="센터 안내·오시는 길"
           ios="info.circle"
           android="info"
@@ -138,16 +133,20 @@ function SignedOut() {
 
 function ProfileHeader({ user }: { user: User }) {
   return (
-    <Tap onPress={() => openScreen('/my/profile')} accessibilityLabel="내 정보 수정" style={styles.profile}>
+    <Tap
+      onPress={() => openScreen('/my/profile')}
+      accessibilityLabel="내 정보와 회원 QR"
+      style={styles.profile}
+    >
       <ProfilePhoto userId={user.id} />
       <View style={{ flex: 1, gap: 2 }}>
         <Txt variant="title2">{user.name}님</Txt>
         <Txt variant="caption" color="textTertiary" numberOfLines={1}>
-          {user.email}
+          {user.memberNo ? '회원번호 ' + user.memberNo : user.email}
         </Txt>
       </View>
       <Txt variant="captionStrong" color="action">
-        내 정보 수정
+        내 정보·회원 QR
       </Txt>
     </Tap>
   );
@@ -178,8 +177,8 @@ function Segments({
 
 function ReservationRow({ r, onCancel }: { r: SpaceReservation; onCancel: () => void }) {
   const t = useTheme();
-  const base = RESERVATION_STATUS[r.status];
-  const s = { ...base, text: r.checkedOutAt ? '퇴실 완료' : r.checkedInAt ? '이용 중' : base.text };
+  const phase = reservationPhase(r);
+  const s = RESERVATION_PHASE[phase];
   return (
     <View style={styles.resRow}>
       <View style={{ flex: 1, gap: 2 }}>
@@ -187,15 +186,17 @@ function ReservationRow({ r, onCancel }: { r: SpaceReservation; onCancel: () => 
           {formatShortDate(`${r.date}T12:00:00+09:00`)} · {r.startTime}–{r.endTime}
         </Txt>
         <Txt variant="bodyStrong" numberOfLines={1}>
+          {r.branch && r.branch + ' · '}
           {r.spaceName}
         </Txt>
         <Txt variant="caption" color="textSecondary" numberOfLines={2}>
-          {r.headcount}명{r.reason ? ` · 사유: ${r.reason}` : ''}
+          {r.headcount}명{phase === 'reserved' ? ' · 시작 10분 안에 키오스크 입실' : ''}
+          {r.reason ? ` · 사유: ${r.reason}` : ''}
         </Txt>
       </View>
       <View style={{ alignItems: 'flex-end' }}>
         <Badge text={s.text} tone={s.tone} />
-        {r.cancellable && (
+        {phase === 'reserved' && r.cancellable && (
           <Tap onPress={onCancel} accessibilityLabel={`${r.spaceName} 예약 취소`} style={styles.cancel}>
             <Txt variant="captionStrong" color={t.tone.danger.fg}>
               예약 취소

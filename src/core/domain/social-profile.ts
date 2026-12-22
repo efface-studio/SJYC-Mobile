@@ -1,3 +1,4 @@
+import type { MemberProfile } from './membership';
 export interface SocialDraft {
   name: string;
   email: string;
@@ -8,7 +9,7 @@ export interface SocialDraft {
   previewCode: boolean;
 }
 
-export interface SocialDetails {
+export interface SocialDetails extends MemberProfile {
   name: string;
   email: string;
   phone: string;

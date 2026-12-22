@@ -54,10 +54,10 @@ export function BirthDateField({
   return (
     <View style={{ gap: 6 }}>
       <Txt variant="captionStrong" color="textSecondary">
-        생년월일
+        실제 이용자 생년월일
       </Txt>
       <Tap
-        accessibilityLabel={'생년월일, ' + label}
+        accessibilityLabel={'실제 이용자 생년월일, ' + label}
         onPress={open}
         rounded={radius.md}
         style={{

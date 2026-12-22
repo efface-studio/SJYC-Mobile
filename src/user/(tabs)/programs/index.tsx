@@ -1,5 +1,5 @@
 import { useLiveSearch } from '~/shared/live-search';
-import { openScreen } from '~/shared/navigation';
+import ProgramCalendarScreen from '~/user/programs/calendar';
 import { useQuery } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { useState } from 'react';
@@ -22,6 +22,29 @@ const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
 ];
 
 export default function ProgramsScreen() {
+  const [list, setList] = useState(false);
+  if (list) return <ProgramList showCalendar={() => setList(false)} />;
+  return (
+    <>
+      <Stack.Screen
+        options={{
+          title: '프로그램 달력',
+          headerSearchBarOptions: undefined,
+          headerRight: () => (
+            <Tap accessibilityLabel="프로그램 목록" onPress={() => setList(true)} style={styles.headerBtn}>
+              <Txt variant="label" color="action">
+                목록
+              </Txt>
+            </Tap>
+          ),
+        }}
+      />
+      <ProgramCalendarScreen />
+    </>
+  );
+}
+
+function ProgramList({ showCalendar }: { showCalendar: () => void }) {
   const t = useTheme();
   const [q, setQ] = useLiveSearch();
   const [status, setStatus] = useState<StatusFilter>('open');
@@ -52,9 +75,10 @@ export default function ProgramsScreen() {
       {/* 네이티브 검색창 (iOS UISearchController / Android 검색 바) */}
       <Stack.Screen
         options={{
+          title: '프로그램 목록',
           headerRight: () => (
             <Tap
-              onPress={() => openScreen('/programs/calendar')}
+              onPress={showCalendar}
               rounded={22}
               accessibilityLabel="프로그램 캘린더"
               style={styles.headerBtn}

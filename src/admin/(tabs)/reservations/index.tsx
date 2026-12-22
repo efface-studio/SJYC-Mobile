@@ -2,12 +2,21 @@ import { Platform } from 'react-native';
 import { useLiveSearch } from '~/shared/live-search';
 import { openScreen } from '~/shared/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { Stack } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { api } from '@/api';
-import { RESERVATION_STATUS } from '@/domain/labels';
+import { RESERVATION_FILTERS, RESERVATION_PHASE } from '@/domain/labels';
+import { reservationPhase } from '@/domain/space';
 import { todayKst } from '@/lib/format';
-import { FilterChip, NoPermission, PagedList, StatusBadge, searchBar, useCan } from '~/admin-kit/components';
+import {
+  FilterChip,
+  HeaderButton,
+  NoPermission,
+  PagedList,
+  StatusBadge,
+  searchBar,
+  useCan,
+} from '~/admin-kit/components';
 import { sortOptions, usePaged, useStatusParam, type Sort } from '~/admin-kit/queries';
 import { Chips, DateField, Gutter, ListRow, space } from '~/ds';
 
@@ -19,7 +28,7 @@ const DATE_MODES = [
 
 export default function Reservations() {
   const allowed = useCan()('space.manage');
-  const [status, setStatus, statusOpts] = useStatusParam(RESERVATION_STATUS, 'pending');
+  const [status, setStatus, statusOpts] = useStatusParam<keyof typeof RESERVATION_FILTERS>(RESERVATION_FILTERS, '');
   const spaces = useQuery({
     queryKey: ['admin', 'spaces'],
     queryFn: () => api.admin.spaces.list(),
@@ -27,10 +36,13 @@ export default function Reservations() {
   });
   const spaceOpts = [
     { value: '', label: '전체 공간' },
-    ...(spaces.data?.map((s) => ({ value: s.id, label: s.name })) ?? []),
+    ...(spaces.data?.map((s) => ({ value: s.id, label: [s.branch, s.name].filter(Boolean).join(' · ') })) ??
+      []),
   ];
   const [spaceId, setSpaceId] = useState('');
-  const [date, setDate] = useState<string | null>(null);
+  const { day } = useLocalSearchParams<{ day?: string }>();
+  const date = day === 'today' ? todayKst() : day && /^\d{4}-\d\d-\d\d$/.test(day) ? day : null;
+  const setDate = (value: string | null) => router.setParams({ day: value ?? '' });
   const [q, setQ] = useLiveSearch();
   const [sort, setSort] = useState<Sort>('newest');
   const filters = {
@@ -49,7 +61,7 @@ export default function Reservations() {
   if (!allowed) {
     return (
       <>
-        <Stack.Screen options={{ title: '공간 예약' }} />
+        <Stack.Screen options={{ title: '예약·현장 이용' }} />
         <NoPermission />
       </>
     );
@@ -59,7 +71,8 @@ export default function Reservations() {
     <>
       <Stack.Screen
         options={{
-          title: '공간 예약',
+          title: '예약·현장 이용',
+          headerRight: () => <HeaderButton label="실적" onPress={() => openScreen('/usage')} />,
           headerTransparent: Platform.OS !== 'ios',
           headerSearchBarOptions: { hideWhenScrolling: false, placement: 'stacked', ...searchBar('신청자, 공간, 이용 목적', setQ) },
         }}
@@ -91,10 +104,20 @@ export default function Reservations() {
         renderRow={(r) => (
           <ListRow
             meta={`${r.date} · ${r.startTime}~${r.endTime}`}
-            title={r.spaceName}
-            subtitle={`${r.applicantName} · ${r.headcount}명`}
-            trailing={<StatusBadge {...RESERVATION_STATUS[r.status]} />}
-            onPress={() => openScreen({ pathname: '/reservations/[id]', params: { id: r.id } })}
+            title={[r.branch, r.spaceName].filter(Boolean).join(' · ')}
+            subtitle={
+              r.applicantName +
+              ' · ' +
+              (r.checkedInAt ? '실제 ' + (r.actualCount ?? r.headcount) : '예약 ' + r.headcount) +
+              '명'
+            }
+            trailing={<StatusBadge {...RESERVATION_PHASE[reservationPhase(r)]} />}
+            onPress={() =>
+              openScreen({
+                pathname: '/reservations/[id]',
+                params: { id: r.id, date: r.date, spaceId: r.spaceId },
+              })
+            }
           />
         )}
       />

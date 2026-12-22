@@ -1,3 +1,4 @@
+import { needsGuardian } from '@/domain/membership';
 import {loginSurface} from '../login-surface';
 import {contactPatch,audienceLabels} from '@/domain/login-contact';
 import { memberActionLabels } from '@/domain/member-actions';
@@ -20,7 +21,8 @@ import {
   managerEmailSchema,
   parseValues,
 } from '@/domain/schemas';
-import { buildSlots, overlaps, reservationWindowError } from '@/domain/space';
+import { memberState } from '@/domain/labels';
+import { buildSlots, clockKst, overlaps, reservationPhase, reservationWindowError } from '@/domain/space';
 import type {
   AttendanceSession,
   AttendanceTarget,
@@ -36,7 +38,7 @@ import type {
   SpaceReservation,
   User,
 } from '@/domain/types';
-import { todayKst } from '@/lib/format';
+import { todayKst, toDateInput } from '@/lib/format';
 import type { AdminListQuery, ApiClient, Decision } from '../client';
 import { ApiError } from '../errors';
 import {
@@ -64,6 +66,18 @@ import {
 } from './store';
 
 type DbUser = MockDb['users'][number];
+
+function issueMockNumber(db: MockDb, user: DbUser) {
+  if (user.pendingApproval || !user.birthDate) return null;
+  if (user.memberNo) return user.memberNo;
+  const year = user.createdAt.slice(1, 4);
+  const issued = new Set(db.users.map((u) => u.memberNo));
+  for (let i = 1; i <= 99999; i++) {
+    const number = String(i).padStart(5, '0') + year;
+    if (!issued.has(number)) return number;
+  }
+  throw new ApiError('CONFLICT', '회원번호를 발급할 수 없습니다.');
+}
 
 
 function manageableMember(db: MockDb, id: string) {
@@ -326,6 +340,8 @@ export const mockClient: ApiClient = {
         }
         if (u.status === 'suspended')
           throw new ApiError('FORBIDDEN', '이용이 제한된 계정입니다. 센터에 문의해 주세요.');
+        if (u.pendingApproval)
+          throw new ApiError('FORBIDDEN', '법정대리인 증빙을 확인한 후 로그인할 수 있습니다.');
         const audience = loginSurface();
         if (audience==='admin' && !canEnterConsole(publicUser(db,u))) throw new ApiError('FORBIDDEN','관리자 앱을 이용할 권한이 없습니다.');
         const rule=db.loginContact?.[audience].rule;
@@ -365,6 +381,10 @@ export const mockClient: ApiClient = {
           name: input.name,
           phone: input.phone || null,
           birthYear: input.birthYear,
+          birthDate: input.birthDate,
+          sex: input.sex,
+          residence: input.residence,
+          pendingApproval: needsGuardian(input.birthDate),
           roles: ['member'],
           status: 'active',
           emailVerified: false,
@@ -384,21 +404,45 @@ export const mockClient: ApiClient = {
         });
         return preview();
       }),
-    signupPhone:()=>respond(db=>signupPhoneState(db)),
-    resendPhone:(phone)=>respond(db=>{
-      const state=signupPhoneState(db),p=db.pendingSignup!;
-      if ((!phone || phone===state.phone) && Date.parse(state.resendAt)>Date.now()) throw new ApiError('RATE_LIMITED','30초 후 다시 요청할 수 있습니다.');
-      if(phone && !/^01[016789]-?\d{3,4}-?\d{4}$/.test(phone))throw new ApiError('VALIDATION','휴대전화 번호를 확인해 주세요.');
-      p.phone=phone??state.phone;p.sentAt=Date.now();p.expiresAt=Date.now()+900000;p.attempts=0;return signupPhoneState(db);
-    }),
-    confirmPhone:code=>respond(db=>{
-      const state=signupPhoneState(db),p=db.pendingSignup!;
-      if(Date.parse(state.expiresAt)<=Date.now()||p.attempts>=5)throw new ApiError('VALIDATION','새 코드를 요청해 주세요.');
-      if(code!=='284600'){p.attempts++;throw new ApiError('VALIDATION','인증 코드가 일치하지 않습니다.');}
-      const user=db.users.find(u=>u.email.toLowerCase()===p.email && u.status==='active'&&!u.emailVerified&&!u.signupPhoneVerifiedAt);
-      if(!user)throw new ApiError('VALIDATION','가입 정보를 확인해 주세요.');
-      user.signupPhoneVerifiedAt=new Date().toISOString();user.phone=p.phone;delete db.pendingSignup;return {signedIn:false};
-    }),
+    signupPhone: () => respond((db) => signupPhoneState(db)),
+    resendPhone: (phone) =>
+      respond((db) => {
+        const state = signupPhoneState(db),
+          p = db.pendingSignup!;
+        if ((!phone || phone === state.phone) && Date.parse(state.resendAt) > Date.now())
+          throw new ApiError('RATE_LIMITED', '30초 후 다시 요청할 수 있습니다.');
+        if (phone && !/^01[016789]-?\d{3,4}-?\d{4}$/.test(phone))
+          throw new ApiError('VALIDATION', '휴대전화 번호를 확인해 주세요.');
+        p.phone = phone ?? state.phone;
+        p.sentAt = Date.now();
+        p.expiresAt = Date.now() + 900000;
+        p.attempts = 0;
+        return signupPhoneState(db);
+      }),
+    confirmPhone: (code) =>
+      respond((db) => {
+        const state = signupPhoneState(db),
+          p = db.pendingSignup!;
+        if (Date.parse(state.expiresAt) <= Date.now() || p.attempts >= 5)
+          throw new ApiError('VALIDATION', '새 코드를 요청해 주세요.');
+        if (code !== '284600') {
+          p.attempts++;
+          throw new ApiError('VALIDATION', '인증 코드가 일치하지 않습니다.');
+        }
+        const user = db.users.find(
+          (u) =>
+            u.email.toLowerCase() === p.email &&
+            u.status === 'active' &&
+            !u.emailVerified &&
+            !u.signupPhoneVerifiedAt,
+        );
+        if (!user) throw new ApiError('VALIDATION', '가입 정보를 확인해 주세요.');
+        user.signupPhoneVerifiedAt = new Date().toISOString();
+        user.phone = p.phone;
+        delete db.pendingSignup;
+        user.memberNo = issueMockNumber(db, user);
+        return { signedIn: false, memberNo: user.memberNo, pendingApproval: user.pendingApproval };
+      }),
     resendVerification: () => respond(() => undefined),
     requestPasswordReset: (email) =>
       respond((db) => {
@@ -422,32 +466,61 @@ export const mockClient: ApiClient = {
   },
 
   me: {
-    socialAccounts: () => respond((db) => {
-      const u = requireUser(db);
-      return { linked: u.providers, available: [], hasPassword: !!u.password };
-    }),
-    unlinkSocial: (provider) => respond((db) => {
-      const u = requireUser(db);
-      if (u.providers.includes(provider) && !u.password && u.providers.length === 1) throw new ApiError('CONFLICT', '마지막 로그인 수단입니다.');
-      u.providers = u.providers.filter((p) => p !== provider);
-      return { linked: u.providers, available: [], hasPassword: !!u.password };
-    }),
-    loginDevices: () => respond((db) => {
-      requireUser(db);
-      const expiresAt = readSession()!.expiresAt;
-      return [{ id: 'current', label: '현재 기기', current: true, expiresAt, createdAt: new Date(Date.parse(expiresAt) - 3600000).toISOString() }];
-    }),
-    revokeDevice: () => respond(() => { throw new ApiError('NOT_FOUND', '로그인 기기를 찾을 수 없습니다.'); }),
-    notificationPreferences: () => respond((db) => ({ muted: db.mutedNotifications?.[requireUser(db).id] ?? [] })),
-    setNotificationPreference: ({ kind, enabled }) => respond((db) => {
-      const id = requireUser(db).id;
-      const prefs = db.mutedNotifications ??= {};
-      const muted = new Set(prefs[id] ?? []);
-      if (enabled) muted.delete(kind);
-      else muted.add(kind);
-      prefs[id] = [...muted];
-      return { muted: prefs[id] };
-    }),
+    socialAccounts: () =>
+      respond((db) => {
+        const u = requireUser(db);
+        return { linked: u.providers, available: [], hasPassword: !!u.password };
+      }),
+    unlinkSocial: (provider) =>
+      respond((db) => {
+        const u = requireUser(db);
+        if (u.providers.includes(provider) && !u.password && u.providers.length === 1)
+          throw new ApiError('CONFLICT', '마지막 로그인 수단입니다.');
+        u.providers = u.providers.filter((p) => p !== provider);
+        return { linked: u.providers, available: [], hasPassword: !!u.password };
+      }),
+    loginDevices: () =>
+      respond((db) => {
+        requireUser(db);
+        const expiresAt = readSession()!.expiresAt;
+        return [
+          {
+            id: 'current',
+            label: '현재 기기',
+            current: true,
+            expiresAt,
+            createdAt: new Date(Date.parse(expiresAt) - 3600000).toISOString(),
+          },
+        ];
+      }),
+    revokeDevice: () =>
+      respond(() => {
+        throw new ApiError('NOT_FOUND', '로그인 기기를 찾을 수 없습니다.');
+      }),
+    notificationPreferences: () =>
+      respond((db) => ({ muted: db.mutedNotifications?.[requireUser(db).id] ?? [] })),
+    setNotificationPreference: ({ kind, enabled }) =>
+      respond((db) => {
+        const id = requireUser(db).id;
+        const prefs = (db.mutedNotifications ??= {});
+        const muted = new Set(prefs[id] ?? []);
+        if (enabled) muted.delete(kind);
+        else muted.add(kind);
+        prefs[id] = [...muted];
+        return { muted: prefs[id] };
+      }),
+    completeMembership: (input) =>
+      respond((db) => {
+        const user = requireUser(db);
+        user.birthDate = input.birthDate;
+        user.birthYear = Number(input.birthDate.slice(0, 4));
+        user.sex = input.sex;
+        user.residence = input.residence;
+        user.pendingApproval = needsGuardian(input.birthDate);
+        user.memberNo = issueMockNumber(db, user);
+        if (user.pendingApproval) writeSession(null);
+        return { memberNo: user.memberNo, pendingApproval: user.pendingApproval };
+      }),
     profilePhoto: () => respond((db) => ({ image: db.profilePhotos?.[requireUser(db).id] ?? null })),
     setProfilePhoto: (image) => respond((db) => {
       const id = requireUser(db).id;
@@ -937,7 +1010,12 @@ export const mockClient: ApiClient = {
         const taken = db.reservations.filter(
           (r) => r.spaceId === id && r.date === date && (r.status === 'pending' || r.status === 'approved'),
         );
-        return buildSlots(date, taken);
+        const today = todayKst(),
+          time = clockKst();
+        return buildSlots(date, taken).map((slot) => ({
+          ...slot,
+          available: slot.available && (date > today || (date === today && slot.start > time)),
+        }));
       }),
     reserve: (id, input) =>
       respond((db) => {
@@ -946,13 +1024,33 @@ export const mockClient: ApiClient = {
         if (!s.reservable) {
           throw new ApiError('CONFLICT', '현재 예약을 받지 않는 공간입니다.', { reason: 'RECRUIT_CLOSED' });
         }
-        const windowError = reservationWindowError(input.date, input.startTime, input.endTime, todayKst());
+        const windowError = reservationWindowError(
+          input.date,
+          input.startTime,
+          input.endTime,
+          todayKst(),
+          s.maxHours,
+        );
         if (windowError)
           throw new ApiError('VALIDATION', windowError, { fieldErrors: { date: windowError } });
-        if (input.headcount > s.capacity) {
-          throw new ApiError('VALIDATION', `이 공간의 수용 인원은 ${s.capacity}명입니다.`, {
-            fieldErrors: { headcount: `수용 인원(${s.capacity}명) 이하로 입력해 주세요.` },
-          });
+        const members = [u.memberNo, ...(input.companionNos ?? [])];
+        if (
+          members.length !== input.headcount ||
+          new Set(members).size !== members.length ||
+          members.some(
+            (no) =>
+              !no ||
+              !db.users.some(
+                (member) =>
+                  member.memberNo === no &&
+                  !member.pendingApproval &&
+                  member.status === 'active' &&
+                  member.sex &&
+                  member.residence,
+              ),
+          )
+        ) {
+          throw new ApiError('VALIDATION', '가입을 완료한 회원의 회원번호를 중복 없이 입력해 주세요.');
         }
         const clash = db.reservations.some(
           (r) =>
@@ -977,11 +1075,19 @@ export const mockClient: ApiClient = {
           endTime: input.endTime,
           headcount: input.headcount,
           purpose: input.purpose,
-          status: 'pending' as const,
+          status: 'approved' as const,
+          branch: s.branch ?? '중구청소년센터',
           reason: null,
           createdAt: new Date().toISOString(),
         };
         db.reservations.push(r);
+        notify(db, {
+          userId: u.id,
+          kind: 'reservation',
+          title: '공간 예약이 확정되었습니다',
+          body: s.name + ' · ' + r.date + ' ' + r.startTime + '–' + r.endTime,
+          link: '/my#reservations',
+        });
         return withReservationCancellable(r);
       }),
   },
@@ -1030,6 +1136,13 @@ export const mockClient: ApiClient = {
         const list = db.programs
           .filter((p) => p.status === 'published')
           .map(withRecruitStatus)
+          .filter(
+            (p) =>
+              !q.month ||
+              toDateInput(p.recruitEndsAt).startsWith(q.month) ||
+              (toDateInput(p.startsAt).slice(0, 7) <= q.month &&
+                toDateInput(p.endsAt).slice(0, 7) >= q.month),
+          )
           .filter((p) => !q.categoryId || p.categoryId === q.categoryId)
           .filter((p) => !q.recruitStatus || p.recruitStatus === q.recruitStatus)
           .filter((p) => matches(`${p.title} ${p.summary} ${p.target}`, q.q));
@@ -1242,7 +1355,8 @@ export const mockClient: ApiClient = {
           applicationsSubmitted: db.applications.filter((a) => a.status === 'submitted').length,
           applicationsInPeriod: db.applications.filter((a) => Date.parse(a.createdAt) >= since).length,
           clubApplicationsPending: db.clubApplications.filter((a) => a.status === 'pending').length,
-          reservationsPending: db.reservations.filter((r) => r.status === 'pending').length,
+          reservationsToday: db.reservations.filter((r) => r.status === 'approved' && r.date === todayKst())
+            .length,
           inquiriesOpen: db.inquiries.filter((x) => x.status === 'open').length,
           noticesPublished: db.notices.filter((n) => n.status === 'published').length,
           recentApplications: isEmptyScenario()
@@ -1372,6 +1486,7 @@ export const mockClient: ApiClient = {
             description: input.description,
             target: input.target,
             place: input.place,
+            branch: input.branch,
             startsAt: kst(input.startsAt, '09:00'),
             endsAt: kst(input.endsAt, '18:00'),
             recruitStartsAt: kst(input.recruitStartsAt, '09:00'),
@@ -1573,8 +1688,8 @@ export const mockClient: ApiClient = {
         respond((db) => {
           requirePermission(db, 'member.read');
           const list = db.users
-            .filter((u) => !q.status || u.status === q.status)
-            .filter((u) => matches(`${u.name} ${u.email}`, q.q))
+            .filter((u) => !q.status || memberState(u) === q.status)
+            .filter((u) => matches(`${u.name} ${u.email} ${u.memberNo ?? ''}`, q.q))
             .map((u) => publicUser(db, u));
           return paginate(
             sortBy(
@@ -1780,7 +1895,11 @@ export const mockClient: ApiClient = {
         respond((db) => {
           requirePermission(db, 'space.manage');
           const list = db.reservations
-            .filter((r) => !q.status || r.status === q.status)
+            .filter(
+              (r) =>
+                !q.status ||
+                (q.status === 'approved' ? r.status === q.status : reservationPhase(r) === q.status),
+            )
             .filter((r) => !q.spaceId || r.spaceId === q.spaceId)
             .filter((r) => !q.date || r.date === q.date)
             .filter((r) => matches(`${r.applicantName} ${r.spaceName} ${r.purpose}`, q.q))
@@ -1796,33 +1915,30 @@ export const mockClient: ApiClient = {
             q.pageSize,
           );
         }),
-      decideReservation: (id, decision, reason) =>
+      changeStatus: (id, action, reason) =>
         respond((db) => {
           const actor = requirePermission(db, 'space.manage');
           const r = findOr404(db.reservations, id);
-          if (r.status !== 'pending')
-            throw new ApiError('CONFLICT', '이미 처리된 예약입니다.', { reason: 'INVALID_STATE' });
-          if (decision === 'rejected' && !reason?.trim()) {
-            throw new ApiError('VALIDATION', '반려 사유를 입력해 주세요.', {
-              fieldErrors: { reason: '반려 사유를 입력해 주세요.' },
-            });
-          }
-          r.status = decision;
-          r.reason = reason?.trim() || null;
+          if (reservationPhase(r) !== (action === 'checkout' ? 'inUse' : 'reserved'))
+            throw new ApiError('CONFLICT', '이미 처리된 예약입니다.');
+          if (!reason.trim()) throw new ApiError('VALIDATION', '처리 사유를 입력해 주세요.');
+          if (action === 'cancel') r.status = 'cancelled';
+          else r.checkedOutAt = new Date().toISOString();
+          r.reason = reason.trim();
           notify(db, {
             userId: r.userId,
             kind: 'reservation',
-            title: `공간 예약이 ${decision === 'approved' ? '확정' : '반려'}되었습니다`,
-            body: `${r.spaceName} · ${r.date} ${r.startTime}–${r.endTime}${r.reason ? ` · 사유: ${r.reason}` : ''}`,
+            title: action === 'cancel' ? '예약 취소' : '퇴실',
+            body: r.spaceName + ' · ' + r.reason,
             link: '/my#reservations',
           });
           audit(db, actor, {
-            action: `reservation.${decision}`,
+            action: 'reservation.' + action,
             targetType: 'reservation',
             targetId: id,
-            summary: `공간 예약 ${decision === 'approved' ? '확정' : '반려'}: ${r.applicantName} · ${r.spaceName} ${r.date} ${r.startTime}`,
+            summary: r.spaceName + ' · ' + r.reason,
           });
-          return withReservationCancellable(r);
+          return { updated: true };
         }),
     },
 

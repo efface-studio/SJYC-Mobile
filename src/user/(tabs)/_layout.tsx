@@ -22,7 +22,7 @@ const tabs = [
   },
   {
     name: 'spaces',
-    label: '공간 예약',
+    label: '시설 이용',
     art: require('../../../assets/navigation/spaces.png'),
     rest: require('../../../assets/navigation/spaces-rest.png'),
   },

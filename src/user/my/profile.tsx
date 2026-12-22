@@ -1,4 +1,5 @@
 import { openScreen } from '~/shared/navigation';
+import { MemberProfile } from '~/user-kit/member-profile';
 import { ProfilePhoto } from '~/user-kit/profile-photo';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
@@ -88,6 +89,8 @@ function ProfileForm({ session }: { session: Session }) {
       </Gutter>
       <Divider />
 
+      <MemberProfile key={user.id} user={user} />
+      <Divider />
       <FormSection title="기본 정보">
         <TextField
           label="이름"
